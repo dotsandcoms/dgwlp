@@ -97,7 +97,10 @@ export async function POST(req) {
 
     await sb
       .from("orders")
-      .update({ payment_provider: "payfast" })
+      .update({
+        status: "pending",
+        payment_provider: "payfast",
+      })
       .eq("id", order.id);
 
     return NextResponse.json({ ok: true, ...checkout });

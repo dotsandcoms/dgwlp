@@ -270,12 +270,15 @@ export function CheckoutFlow() {
         email: user.email,
       };
       try { localStorage.setItem("dg_last_order", JSON.stringify(order)); } catch {}
+
+      const payingOnline = !result.localOnly && (pay === "peach" || pay === "payfast");
       try {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
-        await sendOrderStatusEmailClient(order, "receipt");
+        // Match admin status emails: pending while awaiting gateway, paid/receipt when complete.
+        await sendOrderStatusEmailClient(order, payingOnline ? "pending" : "receipt");
       } catch {}
 
-      if (!result.localOnly && (pay === "peach" || pay === "payfast")) {
+      if (payingOnline) {
         cart.clear();
         clearQuotedCheckout();
         toast(pay === "peach" ? "Redirecting to Peach Payments…" : "Redirecting to PayFast…");
@@ -326,12 +329,14 @@ export function CheckoutFlow() {
         taxLabel,
       };
       try { localStorage.setItem("dg_last_order", JSON.stringify(order)); } catch {}
+
+      const payingOnline = pay === "peach" || pay === "payfast";
       try {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
-        await sendOrderStatusEmailClient(order, "receipt");
+        await sendOrderStatusEmailClient(order, payingOnline ? "pending" : "receipt");
       } catch {}
 
-      if (pay === "peach" || pay === "payfast") {
+      if (payingOnline) {
         cart.clear();
         clearQuotedCheckout();
         setQuotedCheckout(null);

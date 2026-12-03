@@ -80,22 +80,23 @@ function loadLocalOrders() {
 }
 
 function statusSteps(status) {
-  const order = ["Processing", "Paid", "Shipped", "Delivered"];
+  const steps = ["Awaiting payment", "Paid", "Shipped", "Delivered"];
   const key = String(status || "").toLowerCase();
   const normalised = {
-    pending: "Processing",
-    processing: "Processing",
-    awaiting_quote: "Processing",
-    quote_sent: "Processing",
-    quote_accepted: "Processing",
-    "waiting on shipping quote": "Processing",
-    "shipping quote sent": "Processing",
+    pending: "Awaiting payment",
+    processing: "Awaiting payment",
+    awaiting_quote: "Awaiting payment",
+    quote_sent: "Awaiting payment",
+    quote_accepted: "Awaiting payment",
+    "waiting on shipping quote": "Awaiting payment",
+    "shipping quote sent": "Awaiting payment",
+    "awaiting payment": "Awaiting payment",
     paid: "Paid",
     shipped: "Shipped",
     delivered: "Delivered",
-  }[key] || status;
-  const idx = Math.max(0, order.indexOf(normalised));
-  return order.map((label, i) => ({ label, done: i <= idx, current: i === idx }));
+  }[key] || "Awaiting payment";
+  const idx = Math.max(0, steps.indexOf(normalised));
+  return steps.map((label, i) => ({ label, done: i <= idx, current: i === idx }));
 }
 
 function ProfileEditModal({ user, form, setForm, saving, onSave, onClose }) {

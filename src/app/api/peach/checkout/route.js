@@ -125,9 +125,11 @@ export async function POST(req) {
       },
     };
 
+    // Keep/restore pending while the customer is on Peach Checkout (matches admin status flow).
     await sb
       .from("orders")
       .update({
+        status: "pending",
         payment_provider: "peach",
         payment_ref: merchantTransactionId,
         delivery,

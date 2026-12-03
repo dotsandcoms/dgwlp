@@ -1,7 +1,7 @@
 import { browserClient, hasSupabase, imageUrl } from "./supabase";
 
 const STATUS_LABEL = {
-  pending: "Processing",
+  pending: "Awaiting payment",
   awaiting_quote: "Waiting on shipping quote",
   quote_sent: "Shipping quote sent",
   quote_accepted: "Quote accepted — pay now",

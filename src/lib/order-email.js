@@ -32,11 +32,11 @@ export const STATUS_COPY = {
     footer: "We'll email tracking as soon as your print ships.",
   },
   pending: {
-    eyebrow: "ORDER RECEIVED",
-    title: "We're preparing your order",
-    subject: (id) => `Order received — ${id}`,
-    intro: (id) => `We've received your order <strong style="color:${BRAND.ink}">${id}</strong> and are awaiting payment confirmation.`,
-    footer: "We'll email you when payment is confirmed.",
+    eyebrow: "AWAITING PAYMENT",
+    title: "Complete your payment",
+    subject: (id) => `Awaiting payment — ${id}`,
+    intro: (id) => `We've received your order <strong style="color:${BRAND.ink}">${id}</strong> and are awaiting payment confirmation. You'll get another email as soon as payment clears.`,
+    footer: "If you closed the payment page, you can return to checkout or contact us and we'll help you finish paying.",
   },
   paid: {
     eyebrow: "PAYMENT RECEIVED",

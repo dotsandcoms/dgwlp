@@ -516,7 +516,11 @@ export const Row = ({ l, v, bold }) => (
 export function StatusBadge({ s }) {
   const map = {
     Delivered: C.green, Shipped: "#2563eb", Processing: "#b45309",
-    pending: "#b45309", paid: C.green, shipped: "#2563eb", delivered: C.green,
+    pending: "#b45309",
+    "awaiting payment": "#b45309",
+    paid: C.green,
+    shipped: "#2563eb",
+    delivered: C.green,
     cancelled: "#dc2626", refunded: C.gray,
     awaiting_quote: "#b45309",
     quote_sent: "#2563eb",

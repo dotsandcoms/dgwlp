@@ -25,7 +25,7 @@ const STATUS_LABELS = {
   awaiting_quote: "Waiting on shipping quote",
   quote_sent: "Shipping quote sent",
   quote_accepted: "Quote accepted — pay now",
-  pending: "Pending",
+  pending: "Awaiting payment",
   paid: "Paid",
   shipped: "Shipped",
   delivered: "Delivered",

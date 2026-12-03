@@ -1,0 +1,147 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import {
+  peachConfigured,
+  createPeachCheckout,
+  newPeachMerchantTxId,
+  peachInvoiceId,
+} from "@/lib/peach";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+
+/**
+ * POST /api/peach/checkout
+ * Body: { orderNo: string }
+ * Creates a Peach Hosted Checkout session for a pending order and returns redirectUrl.
+ */
+export async function POST(req) {
+  try {
+    if (!peachConfigured()) {
+      return NextResponse.json(
+        { error: "Peach Payments is not configured. Add sandbox credentials to .env.local." },
+        { status: 503 }
+      );
+    }
+    if (!process.env.PEACH_SECRET_TOKEN) {
+      return NextResponse.json(
+        { error: "PEACH_SECRET_TOKEN is required to verify payment callbacks securely." },
+        { status: 503 }
+      );
+    }
+
+    const ip = clientIp(req);
+    const limited = rateLimit(`peach-checkout:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
+    if (!limited.ok) {
+      return NextResponse.json({ error: "Too many payment attempts" }, { status: 429 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const orderNo = String(body.orderNo || body.order_no || "").trim();
+    if (!orderNo) {
+      return NextResponse.json({ error: "orderNo is required" }, { status: 400 });
+    }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !serviceKey || !anon) {
+      return NextResponse.json({ error: "Supabase is not configured" }, { status: 503 });
+    }
+
+    const authHeader = req.headers.get("authorization") || "";
+    const jwt = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    if (!jwt) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
+    const userClient = createClient(url, anon, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false },
+    });
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    if (userErr || !userData?.user) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
+    const sb = createClient(url, serviceKey, { auth: { persistSession: false } });
+    const { data: order, error: orderErr } = await sb
+      .from("orders")
+      .select("id,order_no,user_id,email,status,total_cents,delivery,payment_provider")
+      .eq("order_no", orderNo)
+      .maybeSingle();
+
+    if (orderErr) throw orderErr;
+    if (!order) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    if (order.user_id && order.user_id !== userData.user.id) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    if (order.status === "paid") {
+      return NextResponse.json({ error: "Order is already paid" }, { status: 400 });
+    }
+    if (!["pending", "quote_accepted", "quote_sent"].includes(order.status)) {
+      return NextResponse.json({ error: `Order cannot be paid (status: ${order.status})` }, { status: 400 });
+    }
+
+    const amount = (order.total_cents || 0) / 100;
+    if (!(amount > 0)) {
+      return NextResponse.json({ error: "Order total must be greater than zero" }, { status: 400 });
+    }
+
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+    const merchantTransactionId = newPeachMerchantTxId();
+    const orderDelivery = order.delivery && typeof order.delivery === "object" ? order.delivery : {};
+    const nameParts = String(orderDelivery.name || userData.user.user_metadata?.full_name || "").trim().split(/\s+/);
+    const givenName = nameParts[0] || "Customer";
+    const surname = nameParts.slice(1).join(" ") || "Shopper";
+
+    const checkout = await createPeachCheckout({
+      amount,
+      currency: "ZAR",
+      merchantTransactionId,
+      merchantInvoiceId: peachInvoiceId(order.order_no),
+      shopperResultUrl: `${site}/api/peach/result`,
+      // Localhost notify URLs only work via a public tunnel; production should set NEXT_PUBLIC_SITE_URL.
+      notificationUrl: site.includes("localhost") ? undefined : `${site}/api/peach/notify`,
+      siteUrl: site,
+      customer: {
+        merchantCustomerId: String(userData.user.id).replace(/-/g, "").slice(0, 32),
+        givenName: givenName.slice(0, 48),
+        surname: surname.slice(0, 48),
+        email: order.email || userData.user.email || undefined,
+        mobile: orderDelivery.phone || undefined,
+      },
+      customParameters: {
+        order_no: order.order_no,
+      },
+    });
+
+    const delivery = {
+      ...orderDelivery,
+      peach: {
+        checkoutId: checkout.checkoutId || null,
+        merchantTransactionId,
+        startedAt: new Date().toISOString(),
+      },
+    };
+
+    await sb
+      .from("orders")
+      .update({
+        payment_provider: "peach",
+        payment_ref: merchantTransactionId,
+        delivery,
+      })
+      .eq("id", order.id);
+
+    return NextResponse.json({
+      ok: true,
+      redirectUrl: checkout.redirectUrl,
+      checkoutId: checkout.checkoutId,
+      merchantTransactionId,
+    });
+  } catch (e) {
+    console.error("[peach/checkout]", e);
+    return NextResponse.json({ error: e?.message || "Could not start Peach checkout" }, { status: 500 });
+  }
+}

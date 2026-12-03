@@ -56,14 +56,16 @@ price list. (A full admin "create product" write path is scaffolded in `src/comp
 
 ## 3. Payments
 
-Server webhooks are scaffolded and mark orders **paid** using the service-role key:
+Checkout redirects to the selected gateway. Orders are marked **paid** only after
+server-side verification (signatures + amount match + provider confirmation).
 
-- **PayFast** → `src/app/api/payfast/notify/route.js` (ITN). Add signature + amount validation.
-- **Peach Payments** → checkout provider id `peach` (legacy `paystack` label mapped in UI).
+- **PayFast** → `/api/payfast/checkout` (signed form) · `/api/payfast/notify` (ITN)
+- **Peach Payments** → `/api/peach/checkout` (Hosted Checkout V2) · `/api/peach/notify` · `/api/peach/result`
 
-Set your keys in `.env.local`. Point each provider's notify/webhook URL at
-`https://your-domain/api/payfast/notify` (and your Peach Payments webhook URL).
-Use sandbox credentials while testing.
+Set sandbox keys in `.env.local` (see `.env.local.example`). In the Peach sandbox
+Dashboard, allowlist your domain (`localhost` for local tests) and set webhook URL
+`https://your-domain/api/peach/notify`. PayFast notify:
+`https://your-domain/api/payfast/notify`.
 
 ---
 

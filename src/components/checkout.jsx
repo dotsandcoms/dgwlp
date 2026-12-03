@@ -19,8 +19,92 @@ import { useDisplayCurrency } from "@/lib/use-public-settings";
 import { useCart, useAuth, useToast } from "@/context/providers";
 import { friendlyError } from "@/lib/errors";
 import { placeOrder, newQuoteToken } from "@/lib/orders";
+import { browserClient, hasSupabase } from "@/lib/supabase";
 
 const QUOTED_CHECKOUT_KEY = "dg_quoted_checkout";
+
+/** @returns {Promise<string>} */
+async function authBearer() {
+  const sb = browserClient();
+  const { data: sess } = await sb.auth.getSession();
+  const token = sess?.session?.access_token;
+  if (!token) throw new Error("Please sign in to complete payment");
+  return token;
+}
+
+/**
+ * Start Peach Hosted Checkout for an order; redirects the browser on success.
+ * @returns {Promise<boolean>}
+ */
+async function redirectToPeachCheckout(orderNo) {
+  if (!hasSupabase || !orderNo) return false;
+  const token = await authBearer();
+  const res = await fetch("/api/peach/checkout", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ orderNo }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Could not start Peach Payments checkout");
+  }
+  if (!data.redirectUrl) {
+    throw new Error("Peach Payments did not return a checkout URL");
+  }
+  window.location.href = data.redirectUrl;
+  return true;
+}
+
+/**
+ * Start PayFast checkout via signed hidden form POST.
+ * @returns {Promise<boolean>}
+ */
+async function redirectToPayfastCheckout(orderNo) {
+  if (!hasSupabase || !orderNo) return false;
+  const token = await authBearer();
+  const res = await fetch("/api/payfast/checkout", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ orderNo }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Could not start PayFast checkout");
+  }
+  if (!data.action || !data.fields) {
+    throw new Error("PayFast did not return checkout fields");
+  }
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = data.action;
+  form.style.display = "none";
+  for (const [key, value] of Object.entries(data.fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = key;
+    input.value = String(value);
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  return true;
+}
+
+/**
+ * After placing a pending order, hand off to the selected gateway.
+ * @returns {Promise<boolean>} true if a redirect was started
+ */
+async function startPaymentRedirect(pay, orderNo) {
+  if (pay === "peach") return redirectToPeachCheckout(orderNo);
+  if (pay === "payfast") return redirectToPayfastCheckout(orderNo);
+  return false;
+}
 
 export function loadQuotedCheckout() {
   try {
@@ -61,6 +145,20 @@ export function CheckoutFlow() {
   });
 
   useEffect(() => { if (user) { setStep((s) => (s === 1 ? 2 : s)); setAddr(user.address || null); } }, [user]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const peach = params.get("peach");
+    const payfast = params.get("payfast");
+    const msg =
+      peach === "cancelled" || payfast === "cancelled" ? "Payment cancelled — your order is still unpaid."
+        : peach === "failed" || payfast === "failed" ? "Payment failed — please try again."
+          : peach === "invalid" ? "Payment could not be verified. Contact us if you were charged."
+            : peach === "error" || payfast === "error" ? "Payment error — please try again or contact us."
+              : null;
+    if (msg) toast(msg);
+  }, [toast]);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +274,15 @@ export function CheckoutFlow() {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
         await sendOrderStatusEmailClient(order, "receipt");
       } catch {}
+
+      if (!result.localOnly && (pay === "peach" || pay === "payfast")) {
+        cart.clear();
+        clearQuotedCheckout();
+        toast(pay === "peach" ? "Redirecting to Peach Payments…" : "Redirecting to PayFast…");
+        await startPaymentRedirect(pay, order.id || order.order_no);
+        return;
+      }
+
       cart.clear();
       clearQuotedCheckout();
       toast(result.localOnly ? "Order placed (demo mode)" : "Order placed — thank you!");
@@ -223,6 +330,16 @@ export function CheckoutFlow() {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
         await sendOrderStatusEmailClient(order, "receipt");
       } catch {}
+
+      if (pay === "peach" || pay === "payfast") {
+        cart.clear();
+        clearQuotedCheckout();
+        setQuotedCheckout(null);
+        toast(pay === "peach" ? "Redirecting to Peach Payments…" : "Redirecting to PayFast…");
+        await startPaymentRedirect(pay, order.id || order.order_no);
+        return;
+      }
+
       cart.clear();
       clearQuotedCheckout();
       setQuotedCheckout(null);

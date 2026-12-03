@@ -442,6 +442,12 @@ export function Footer() {
           <button type="button" onClick={() => setLegal("shipping")} className="block py-1 opacity-80 hover:opacity-100 text-left">
             Shipping terms
           </button>
+          <button type="button" onClick={() => setLegal("refund")} className="block py-1 opacity-80 hover:opacity-100 text-left">
+            Refund policy
+          </button>
+          <button type="button" onClick={() => setLegal("cancellation")} className="block py-1 opacity-80 hover:opacity-100 text-left">
+            Cancellation policy
+          </button>
         </div>
       </div>
       <div className="text-center text-[11px] py-5 opacity-50 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-3" style={{ borderTop: "1px solid #333" }}>

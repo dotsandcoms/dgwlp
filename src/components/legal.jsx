@@ -3,6 +3,30 @@ import React from "react";
 import { X } from "lucide-react";
 import { C, HEAD } from "@/lib/pricing";
 
+const ORDERS_EMAIL = "orders@dgwlp.co.za";
+
+/**
+ * Render policy body text with mailto links for the orders inbox.
+ * @param {string} text
+ */
+function PolicyText({ text }) {
+  const parts = String(text).split(/(orders@dgwlp\.co\.za)/g);
+  return parts.map((part, i) =>
+    part === ORDERS_EMAIL ? (
+      <a
+        key={`${part}-${i}`}
+        href={`mailto:${ORDERS_EMAIL}`}
+        className="underline underline-offset-2 hover:opacity-80"
+        style={{ color: C.green }}
+      >
+        {ORDERS_EMAIL}
+      </a>
+    ) : (
+      <React.Fragment key={`${i}-${part.slice(0, 24)}`}>{part}</React.Fragment>
+    )
+  );
+}
+
 export const LEGAL_DOCS = {
   terms: {
     title: "Terms & conditions",
@@ -68,10 +92,70 @@ export const LEGAL_DOCS = {
       },
     ],
   },
+  refund: {
+    title: "Refund policy",
+    eyebrow: "POLICIES",
+    sections: [
+      {
+        heading: "Made to order",
+        body: "Doron Goldstein Wildlife Photography prints are produced to order as fine-art photographic prints on archival paper or canvas. Because each piece is custom-made (and often signed), we are unable to offer change-of-mind returns or exchanges once production has begun.",
+      },
+      {
+        heading: "Choosing the right print",
+        body: "To help you order with confidence, every product page includes high-resolution imagery with zoom, size and finish options, and framing choices. If you need guidance on size, ratio, or framing for your space, contact us at orders@dgwlp.co.za before you purchase.",
+      },
+      {
+        heading: "Damaged or defective deliveries",
+        body: "If your order arrives damaged or defective, please contact us within 14 days of delivery at orders@dgwlp.co.za. Include your order number and clear photos (and, where possible, a short video) of the packaging and the print. Do not discard the packaging until we have confirmed next steps.\n\nWhere shipping damage or a production defect is confirmed, we will arrange a reprint, repair, or refund as appropriate. Reprint or replacement under this section is at no extra cost when the conditions above are met.",
+      },
+      {
+        heading: "Framed prints",
+        body: "Framed works are packed carefully for courier transport. Minor marks on a frame can often be touched up by a local framer. If glass or frame damage occurs in transit, contact us promptly with photos so we can advise — we may replace the print under the damaged-delivery process above; frame or glass replacement may be quoted separately depending on the circumstances.",
+      },
+      {
+        heading: "Refunds outside standard policy",
+        body: "Where a refund is approved as a goodwill gesture or for another reason outside this policy, we may deduct reasonable payment-processing or banking fees. Any fee will be confirmed with you before the refund is processed.",
+      },
+      {
+        heading: "Promotional codes",
+        body: "Discount or promotional codes must be applied at checkout and cannot be applied retrospectively to a completed order.",
+      },
+      {
+        heading: "Contact",
+        body: "Questions about refunds or replacements: orders@dgwlp.co.za. We will respond as soon as we can.",
+      },
+    ],
+  },
+  cancellation: {
+    title: "Cancellation policy",
+    eyebrow: "POLICIES",
+    sections: [
+      {
+        heading: "Before production",
+        body: "You may request cancellation of an order before production has started and before the order has been dispatched. Email orders@dgwlp.co.za with your order number as soon as possible. If payment has already been taken and we can cancel in time, we will refund the amount paid (less any non-refundable payment-gateway fees where applicable).",
+      },
+      {
+        heading: "After production has started",
+        body: "Once printing, finishing, or framing has begun, the order is made specifically for you and cannot normally be cancelled. We do not offer change-of-mind cancellations after production is underway.",
+      },
+      {
+        heading: "International quotes",
+        body: "If you requested an international shipping quote and have not yet paid, you may decline the quote without charge. Once shipping is accepted and payment is completed, the same cancellation rules as other paid orders apply.",
+      },
+      {
+        heading: "Our right to cancel",
+        body: "We may cancel an order if an item cannot be fulfilled, was mispriced, payment fails, or we cannot verify the order. If we cancel, any amount already paid for that order will be refunded.",
+      },
+      {
+        heading: "How to cancel",
+        body: "Write to orders@dgwlp.co.za with your order number and the reason for cancellation. We will confirm whether cancellation is possible and outline any refund timing.",
+      },
+    ],
+  },
 };
 
 /**
- * Scrollable legal document modal (terms or shipping).
+ * Scrollable legal document modal (terms, shipping, refund, cancellation).
  */
 export function LegalModal({ docKey, onClose }) {
   const doc = LEGAL_DOCS[docKey];
@@ -114,11 +198,18 @@ export function LegalModal({ docKey, onClose }) {
           {doc.sections.map((s) => (
             <section key={s.heading}>
               <h3 className="text-[15px] mb-2" style={{ fontFamily: HEAD }}>{s.heading}</h3>
-              <p className="text-[14px] leading-relaxed text-neutral-600">{s.body}</p>
+              {String(s.body).split(/\n\n+/).map((para) => (
+                <p key={para.slice(0, 48)} className="text-[14px] leading-relaxed text-neutral-600 mb-3 last:mb-0">
+                  <PolicyText text={para} />
+                </p>
+              ))}
             </section>
           ))}
           <p className="text-[12px] text-neutral-400 pt-2" style={{ borderTop: `1px solid ${C.line}` }}>
-            Doron Goldstein Photography · Johannesburg, South Africa
+            Doron Goldstein Photography · Pretoria, South Africa ·{" "}
+            <a href={`mailto:${ORDERS_EMAIL}`} className="underline underline-offset-2 hover:opacity-80" style={{ color: C.green }}>
+              {ORDERS_EMAIL}
+            </a>
           </p>
         </div>
 

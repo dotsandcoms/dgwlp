@@ -274,7 +274,8 @@ export function Contact() {
               <div className="space-y-6">
                 {[
                   { label: "Studio", value: "Pretoria, South Africa" },
-                  { label: "Orders", value: content.contact.ordersNote },
+                  { label: "Orders email", value: "orders@dgwlp.co.za", href: "mailto:orders@dgwlp.co.za" },
+                  { label: "Shipping", value: content.contact.ordersNote },
                 ].map((item) => (
                   <div key={item.label} style={{ borderBottom: `1px solid ${C.line}` }} className="pb-5">
                     <div className="text-[11px] tracking-[.18em] text-neutral-500 mb-1.5" style={{ fontFamily: HEAD }}>{item.label.toUpperCase()}</div>

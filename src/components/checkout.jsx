@@ -59,51 +59,11 @@ async function redirectToPeachCheckout(orderNo) {
 }
 
 /**
- * Start PayFast checkout via signed hidden form POST.
- * @returns {Promise<boolean>}
- */
-async function redirectToPayfastCheckout(orderNo) {
-  if (!hasSupabase || !orderNo) return false;
-  const token = await authBearer();
-  const res = await fetch("/api/payfast/checkout", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ orderNo }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || "Could not start PayFast checkout");
-  }
-  if (!data.action || !data.fields) {
-    throw new Error("PayFast did not return checkout fields");
-  }
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = data.action;
-  form.style.display = "none";
-  for (const [key, value] of Object.entries(data.fields)) {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = key;
-    input.value = String(value);
-    form.appendChild(input);
-  }
-  document.body.appendChild(form);
-  form.submit();
-  return true;
-}
-
-/**
- * After placing a pending order, hand off to the selected gateway.
+ * After placing a pending order, hand off to Peach Payments.
  * @returns {Promise<boolean>} true if a redirect was started
  */
-async function startPaymentRedirect(pay, orderNo) {
-  if (pay === "peach") return redirectToPeachCheckout(orderNo);
-  if (pay === "payfast") return redirectToPayfastCheckout(orderNo);
-  return false;
+async function startPaymentRedirect(orderNo) {
+  return redirectToPeachCheckout(orderNo);
 }
 
 export function loadQuotedCheckout() {
@@ -133,7 +93,7 @@ export function CheckoutFlow() {
   const [step, setStep] = useState(1);
   const [authTab, setAuthTab] = useState("register");
   const [ship, setShip] = useState("standard");
-  const [pay, setPay] = useState("payfast");
+  const pay = "peach";
   const [addr, setAddr] = useState(null);
   const [destination, setDestination] = useState("za");
   const [quotedCheckout, setQuotedCheckout] = useState(null);
@@ -150,12 +110,11 @@ export function CheckoutFlow() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const peach = params.get("peach");
-    const payfast = params.get("payfast");
     const msg =
-      peach === "cancelled" || payfast === "cancelled" ? "Payment cancelled — your order is still unpaid."
-        : peach === "failed" || payfast === "failed" ? "Payment failed — please try again."
+      peach === "cancelled" ? "Payment cancelled — your order is still unpaid."
+        : peach === "failed" ? "Payment failed — please try again."
           : peach === "invalid" ? "Payment could not be verified. Contact us if you were charged."
-            : peach === "error" || payfast === "error" ? "Payment error — please try again or contact us."
+            : peach === "error" ? "Payment error — please try again or contact us."
               : null;
     if (msg) toast(msg);
   }, [toast]);
@@ -271,7 +230,7 @@ export function CheckoutFlow() {
       };
       try { localStorage.setItem("dg_last_order", JSON.stringify(order)); } catch {}
 
-      const payingOnline = !result.localOnly && (pay === "peach" || pay === "payfast");
+      const payingOnline = !result.localOnly;
       try {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
         // Match admin status emails: pending while awaiting gateway, paid/receipt when complete.
@@ -281,8 +240,8 @@ export function CheckoutFlow() {
       if (payingOnline) {
         cart.clear();
         clearQuotedCheckout();
-        toast(pay === "peach" ? "Redirecting to Peach Payments…" : "Redirecting to PayFast…");
-        await startPaymentRedirect(pay, order.id || order.order_no);
+        toast("Redirecting to Peach Payments…");
+        await startPaymentRedirect(order.id || order.order_no);
         return;
       }
 
@@ -330,26 +289,16 @@ export function CheckoutFlow() {
       };
       try { localStorage.setItem("dg_last_order", JSON.stringify(order)); } catch {}
 
-      const payingOnline = pay === "peach" || pay === "payfast";
       try {
         const { sendOrderStatusEmailClient } = await import("@/lib/emails");
-        await sendOrderStatusEmailClient(order, payingOnline ? "pending" : "receipt");
+        await sendOrderStatusEmailClient(order, "pending");
       } catch {}
-
-      if (payingOnline) {
-        cart.clear();
-        clearQuotedCheckout();
-        setQuotedCheckout(null);
-        toast(pay === "peach" ? "Redirecting to Peach Payments…" : "Redirecting to PayFast…");
-        await startPaymentRedirect(pay, order.id || order.order_no);
-        return;
-      }
 
       cart.clear();
       clearQuotedCheckout();
       setQuotedCheckout(null);
-      toast("Order confirmed — thank you!");
-      router.push("/order/success");
+      toast("Redirecting to Peach Payments…");
+      await startPaymentRedirect(order.id || order.order_no);
     } catch (e) {
       toast(friendlyError(e, "Could not place order"));
     } finally {
@@ -499,13 +448,13 @@ export function CheckoutFlow() {
                 </div>
               )}
               <h3 className="text-[14px] tracking-[.1em] mb-4" style={{ fontFamily: HEAD }}>PAYMENT METHOD</h3>
-              {[["payfast", "PayFast", "Cards · Instant EFT · SnapScan"], ["peach", "Peach Payments", "Cards & bank transfer"]].map(([id, n, d]) => (
-                <label key={id} className="flex items-center gap-3 p-3 mb-2 cursor-pointer" style={{ border: `1px solid ${pay === id ? C.green : C.line}`, borderRadius: 4 }}>
-                  <input type="radio" checked={pay === id} onChange={() => setPay(id)} />
-                  <CreditCard size={18} color={C.green} />
-                  <div><div className="text-[14px]" style={{ fontFamily: HEAD }}>{n}</div><div className="text-[12px] text-neutral-500">{d}</div></div>
-                </label>
-              ))}
+              <div className="flex items-center gap-3 p-3 mb-2" style={{ border: `1px solid ${C.green}`, borderRadius: 4 }}>
+                <CreditCard size={18} color={C.green} />
+                <div>
+                  <div className="text-[14px]" style={{ fontFamily: HEAD }}>Peach Payments</div>
+                  <div className="text-[12px] text-neutral-500">Cards · Pay by Bank · digital wallets</div>
+                </div>
+              </div>
               {addr && (
                 <div className="mt-6 p-4 rounded" style={{ background: "#faf9f6", border: `1px solid ${C.line}` }}>
                   <div className="text-[12px] tracking-[.08em] text-neutral-500 mb-1" style={{ fontFamily: HEAD }}>DELIVERING TO</div>
@@ -527,7 +476,7 @@ export function CheckoutFlow() {
                   onClick={place}
                   style={{ width: "100%", maxWidth: 360, opacity: placing ? 0.6 : 1, pointerEvents: placing ? "none" : "auto" }}
                 >
-                  {placing ? "Please wait…" : `Pay ${zar(total)} with ${pay === "payfast" ? "PayFast" : "Peach Payments"}`}
+                  {placing ? "Please wait…" : `Pay ${zar(total)} with Peach Payments`}
                 </Pill>
               </div>
               <p className="text-[11px] text-neutral-500 mt-3 flex items-center gap-1"><ShieldCheck size={13} /> You'll be redirected to complete payment securely.</p>

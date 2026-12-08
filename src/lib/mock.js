@@ -45,7 +45,7 @@ export const MOCK_ORDERS = [
     shipping: 0,
     total: 5300,
     status: "Delivered",
-    pay: "PayFast",
+    pay: "Peach Payments",
     tracking: "CN458291037ZA",
     delivery: { street: "14 Rosebank Avenue", suburb: "Parktown North", city: "Johannesburg", province: "Gauteng", postal: "2193" },
     lines: [
@@ -78,7 +78,7 @@ export const MOCK_ORDERS = [
     shipping: 0,
     total: 7500,
     status: "Delivered",
-    pay: "PayFast",
+    pay: "Peach Payments",
     tracking: null,
     delivery: { street: "14 Rosebank Avenue", suburb: "Parktown North", city: "Johannesburg", province: "Gauteng", postal: "2193" },
     lines: [

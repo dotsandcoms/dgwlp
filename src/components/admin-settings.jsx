@@ -57,7 +57,7 @@ function Field({ label, hint, children }) {
 }
 
 /**
- * Admin Settings — shipping, VAT, currency display, PayFast credentials.
+ * Admin Settings — shipping, VAT, currency display, Peach Payments note.
  */
 export function LiveSettings({ toast }) {
   const [loading, setLoading] = useState(true);
@@ -66,14 +66,6 @@ export function LiveSettings({ toast }) {
   const [shipping, setShipping] = useState(DEFAULT_SETTINGS.shipping);
   const [tax, setTax] = useState(DEFAULT_SETTINGS.tax);
   const [currency, setCurrency] = useState(DEFAULT_SETTINGS.currency);
-  const [payfast, setPayfast] = useState({
-    merchantId: "",
-    merchantKey: "",
-    passphrase: "",
-    sandbox: true,
-  });
-  const [keyDirty, setKeyDirty] = useState(false);
-  const [passDirty, setPassDirty] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [refreshingRates, setRefreshingRates] = useState(false);
   const toastRef = useRef(toast);
@@ -89,14 +81,6 @@ export function LiveSettings({ toast }) {
         setShipping(s.shipping);
         setTax(s.tax);
         setCurrency(s.currency);
-        setPayfast({
-          merchantId: s.payfast.merchantId || "",
-          merchantKey: "",
-          passphrase: "",
-          sandbox: Boolean(s.payfast.sandbox),
-        });
-        setKeyDirty(false);
-        setPassDirty(false);
       })
       .catch((e) => toastRef.current(friendlyError(e, "Could not load settings")))
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -148,26 +132,12 @@ export function LiveSettings({ toast }) {
           rateDate: currency.rateDate || null,
           source: currency.source || "manual",
         },
-        payfast: {
-          merchantId: (payfast.merchantId || "").trim(),
-          merchantKey: keyDirty ? (payfast.merchantKey || "").trim() : "",
-          passphrase: passDirty ? (payfast.passphrase || "").trim() : "",
-          sandbox: Boolean(payfast.sandbox),
-        },
       };
       const saved = await db.saveSettings(next, { previous: baseline });
       setBaseline(saved);
       setShipping(saved.shipping);
       setTax(saved.tax);
       setCurrency(saved.currency);
-      setPayfast({
-        merchantId: saved.payfast.merchantId || "",
-        merchantKey: "",
-        passphrase: "",
-        sandbox: Boolean(saved.payfast.sandbox),
-      });
-      setKeyDirty(false);
-      setPassDirty(false);
       toast("Settings saved");
     } catch (e) {
       toast(friendlyError(e, "Could not save settings — run supabase/site_settings.sql if the table is missing"));
@@ -184,15 +154,12 @@ export function LiveSettings({ toast }) {
     );
   }
 
-  const keySet = Boolean(baseline.payfast?.merchantKey);
-  const passSet = Boolean(baseline.payfast?.passphrase);
-
   return (
     <div className="max-w-[720px]">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
           <h1 className="text-[28px]" style={{ fontFamily: HEAD, fontWeight: 300 }}>Settings</h1>
-          <p className="text-[13px] text-neutral-500 mt-1">Shipping, tax, currency display and payment credentials.</p>
+          <p className="text-[13px] text-neutral-500 mt-1">Shipping, tax, currency display and payments.</p>
         </div>
         <Pill onClick={save} disabled={saving} style={{ opacity: saving ? 0.7 : 1 }}>
           {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
@@ -371,52 +338,22 @@ export function LiveSettings({ toast }) {
       </AccordionSection>
 
       <AccordionSection
-        id="payfast"
+        id="peach"
         icon={CreditCard}
-        title="Payment (PayFast)"
-        hint="Credentials are only visible to admins. Leave secret fields blank to keep the saved value."
-        open={openId === "payfast"}
+        title="Payment (Peach Payments)"
+        hint="Checkout uses Peach Payments only. Credentials live in server environment variables."
+        open={openId === "peach"}
         onToggle={toggle}
       >
-        <label className="flex items-center gap-2 mb-4 text-[14px] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={Boolean(payfast.sandbox)}
-            onChange={(e) => setPayfast({ ...payfast, sandbox: e.target.checked })}
-          />
-          Sandbox mode (test payments)
-        </label>
-        <Field label="MERCHANT ID">
-          <input
-            value={payfast.merchantId}
-            onChange={(e) => setPayfast({ ...payfast, merchantId: e.target.value })}
-            placeholder="10000100"
-            autoComplete="off"
-            {...inp}
-          />
-        </Field>
-        <Field label="MERCHANT KEY" hint={keySet && !keyDirty ? "A key is saved — enter a new one only to replace it." : "Stored encrypted at rest by Supabase; never shown again after save."}>
-          <input
-            type="password"
-            value={payfast.merchantKey}
-            onChange={(e) => { setKeyDirty(true); setPayfast({ ...payfast, merchantKey: e.target.value }); }}
-            placeholder={keySet ? "••••••••••••" : "Merchant key"}
-            autoComplete="new-password"
-            {...inp}
-          />
-        </Field>
-        <Field label="PASSPHRASE" hint={passSet && !passDirty ? "A passphrase is saved — enter a new one only to replace it." : "Optional — required if set in your PayFast account."}>
-          <input
-            type="password"
-            value={payfast.passphrase}
-            onChange={(e) => { setPassDirty(true); setPayfast({ ...payfast, passphrase: e.target.value }); }}
-            placeholder={passSet ? "••••••••••••" : "Passphrase (optional)"}
-            autoComplete="new-password"
-            {...inp}
-          />
-        </Field>
-        <p className="text-[12px] text-neutral-500 mt-2">
-          Env vars <code className="text-[11px]">PAYFAST_*</code> are used as a fallback if these fields are empty.
+        <p className="text-[14px] text-neutral-700 leading-relaxed">
+          Card, Pay by Bank, Capitec Pay and digital wallets are processed through Peach Hosted Checkout.
+        </p>
+        <p className="text-[13px] text-neutral-500 mt-3 leading-relaxed">
+          Configure <code className="text-[11px]">PEACH_ENTITY_ID</code>, <code className="text-[11px]">PEACH_CLIENT_ID</code>,{" "}
+          <code className="text-[11px]">PEACH_CLIENT_SECRET</code>, <code className="text-[11px]">PEACH_MERCHANT_ID</code>,{" "}
+          <code className="text-[11px]">PEACH_SECRET_TOKEN</code> and <code className="text-[11px]">PEACH_SANDBOX</code> in
+          Vercel / <code className="text-[11px]">.env.local</code>. Set webhook URL to{" "}
+          <code className="text-[11px]">/api/peach/notify</code>.
         </p>
       </AccordionSection>
 

@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import {
-  X, MapPin, CreditCard, Truck, Package, Loader2, Mail, ChevronRight, Phone, User,
+  X, MapPin, CreditCard, Truck, Package, Loader2, Mail, ChevronRight, Phone, User, Trash2,
 } from "lucide-react";
 import { C, HEAD, zar } from "@/lib/pricing";
 import { friendlyError } from "@/lib/errors";
@@ -52,6 +52,25 @@ function customerLabel(o) {
  */
 export function LiveOrders({ orders, compact, onChanged, toast }) {
   const [selectedId, setSelectedId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const removeOrder = async (o, e) => {
+    e?.stopPropagation?.();
+    if (!o?.id) return;
+    const ok = window.confirm(`Delete order ${o.order_no}? This cannot be undone.`);
+    if (!ok) return;
+    setDeletingId(o.id);
+    try {
+      await db.deleteOrder(o.id);
+      if (selectedId === o.id) setSelectedId(null);
+      toast?.(`Order ${o.order_no} deleted`);
+      onChanged?.();
+    } catch (err) {
+      toast?.(friendlyError(err, "Could not delete order"));
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   if (orders.length === 0) {
     return <p className="text-[14px] text-neutral-500 py-8 text-center">No orders yet.</p>;
@@ -107,8 +126,20 @@ export function LiveOrders({ orders, compact, onChanged, toast }) {
                 <td className="align-top py-3">{zar((o.total_cents || 0) / 100)}</td>
                 <td className="align-top py-3"><StatusBadge s={o.status} /></td>
                 {!compact && (
-                  <td className="py-3 text-right text-neutral-400 align-top">
-                    <ChevronRight size={16} className="inline-block" />
+                  <td className="py-3 text-right align-top">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`Delete ${o.order_no}`}
+                        title="Delete order"
+                        disabled={deletingId === o.id}
+                        onClick={(e) => removeOrder(o, e)}
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center text-neutral-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      >
+                        {deletingId === o.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      </button>
+                      <ChevronRight size={16} className="inline-block text-neutral-400" />
+                    </div>
                   </td>
                 )}
               </tr>
@@ -133,6 +164,7 @@ function AdminOrderModal({ orderId, onClose, onChanged, toast }) {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [status, setStatus] = useState("pending");
   const [tracking, setTracking] = useState("");
   const [quoteShipping, setQuoteShipping] = useState("");
@@ -247,6 +279,23 @@ function AdminOrderModal({ orderId, onClose, onChanged, toast }) {
       toast?.(friendlyError(e, "Could not send quote"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!order) return;
+    const ok = window.confirm(`Delete order ${order.order_no}? This cannot be undone.`);
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await db.deleteOrder(order.id);
+      toast?.(`Order ${order.order_no} deleted`);
+      onChanged?.();
+      onClose();
+    } catch (e) {
+      toast?.(friendlyError(e, "Could not delete order"));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -473,8 +522,19 @@ function AdminOrderModal({ orderId, onClose, onChanged, toast }) {
         </div>
 
         <div className="shrink-0 px-6 py-4 flex flex-wrap gap-3 justify-between items-center" style={{ borderTop: `1px solid ${C.line}` }}>
-          <button type="button" onClick={onClose} className="text-[13px] text-neutral-500">Close</button>
-          <Pill onClick={save} disabled={saving || loading || !dirty} style={{ opacity: saving || !dirty ? 0.55 : 1 }}>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onClose} className="text-[13px] text-neutral-500">Close</button>
+            <button
+              type="button"
+              onClick={remove}
+              disabled={deleting || saving || loading || !order}
+              className="text-[13px] text-red-600 hover:text-red-700 inline-flex items-center gap-1.5 disabled:opacity-40"
+            >
+              {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              {deleting ? "Deleting…" : "Delete order"}
+            </button>
+          </div>
+          <Pill onClick={save} disabled={saving || deleting || loading || !dirty} style={{ opacity: saving || deleting || !dirty ? 0.55 : 1 }}>
             {saving ? <Loader2 size={14} className="animate-spin" /> : null}
             {saving ? "Saving…" : "Save changes"}
           </Pill>

@@ -432,6 +432,20 @@ export async function updateOrderStatus(id, status) {
 }
 
 /**
+ * Permanently delete an order and its line items (admin testing / cleanup).
+ * @param {string} id orders.id
+ */
+export async function deleteOrder(id) {
+  if (!id) throw new Error("Order id required");
+  const sb = browserClient();
+  const { error: itemsErr } = await sb.from("order_items").delete().eq("order_id", id);
+  if (itemsErr) throw itemsErr;
+  const { error } = await sb.from("orders").delete().eq("id", id);
+  if (error) throw error;
+  return { ok: true };
+}
+
+/**
  * Fire a transactional email for a status change via the send-email edge function.
  */
 export async function notifyOrderStatusEmail(order, status) {

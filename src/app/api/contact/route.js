@@ -7,6 +7,7 @@ import { buildContactEmailHtml } from "@/lib/order-email";
  * POST /api/contact
  * Body: { name, email, subject?, msg, company? }
  * `company` is a honeypot — if filled, pretend success and drop.
+ * Sends the enquiry to CONTACT_TO / info@dgwlp.co.za and a copy to the enquirer.
  */
 export async function POST(req) {
   try {
@@ -47,25 +48,54 @@ export async function POST(req) {
       return NextResponse.json({ ok: true, skipped: true });
     }
 
-    const html = buildContactEmailHtml({ name, email, subject, message: msg });
+    const payload = { name, email, subject, message: msg };
+    const adminHtml = buildContactEmailHtml({ ...payload, variant: "admin" });
+    const enquirerHtml = buildContactEmailHtml({ ...payload, variant: "enquirer" });
 
-    const res = await fetch("https://api.resend.com/emails", {
+    const headers = {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    };
+
+    const adminRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         from,
         to: [to],
         reply_to: email,
         subject: `[Contact] ${subject}`,
-        html,
+        html: adminHtml,
       }),
     });
 
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.error("[contact] Resend failed", res.status, detail.slice(0, 300));
+    if (!adminRes.ok) {
+      const detail = await adminRes.text().catch(() => "");
+      console.error("[contact] Resend admin failed", adminRes.status, detail.slice(0, 300));
       return NextResponse.json({ error: "Send failed" }, { status: 502 });
     }
+
+    // Copy to the person who enquired — same content, confirmation wording
+    if (email.toLowerCase() !== String(to).toLowerCase()) {
+      const copyRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          from,
+          to: [email],
+          reply_to: to,
+          subject: `We received your message — ${subject}`,
+          html: enquirerHtml,
+        }),
+      });
+
+      if (!copyRes.ok) {
+        const detail = await copyRes.text().catch(() => "");
+        console.error("[contact] Resend enquirer copy failed", copyRes.status, detail.slice(0, 300));
+        // Admin mail already sent — still treat as success
+      }
+    }
+
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[contact]", e);

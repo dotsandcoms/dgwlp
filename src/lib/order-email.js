@@ -422,10 +422,17 @@ export function buildOrderEmailHtml({ type, order }) {
 }
 
 /**
- * Contact-form notification HTML — same shell as order emails.
- * @param {{ name: string, email: string, subject: string, message: string, dateLabel?: string }} opts
+ * Contact-form HTML — same shell as order emails.
+ * @param {{ name: string, email: string, subject: string, message: string, dateLabel?: string, variant?: "admin" | "enquirer" }} opts
  */
-export function buildContactEmailHtml({ name, email, subject, message, dateLabel }) {
+export function buildContactEmailHtml({
+  name,
+  email,
+  subject,
+  message,
+  dateLabel,
+  variant = "admin",
+}) {
   const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://dgwlp.co.za").replace(/\/$/, "");
   const when =
     dateLabel ||
@@ -434,6 +441,33 @@ export function buildContactEmailHtml({ name, email, subject, message, dateLabel
   const safeEmail = escapeHtml(email);
   const safeSubject = escapeHtml(subject);
   const safeMsg = escapeHtml(message).replace(/\n/g, "<br/>");
+  const forEnquirer = variant === "enquirer";
+
+  const eyebrow = forEnquirer ? "MESSAGE RECEIVED" : "WEBSITE ENQUIRY";
+  const title = forEnquirer ? "Thank you for getting in touch" : "New message";
+  const intro = forEnquirer
+    ? `Hi ${safeName}, we've received your message and will get back to you as soon as we can.`
+    : `You've received a new enquiry from <strong style="color:${BRAND.ink}">${safeName}</strong>.`;
+  const metaLeftLabel = forEnquirer ? "YOUR EMAIL" : "FROM";
+  const metaLeftValue = forEnquirer
+    ? `<div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:14px;color:${BRAND.ink};">${safeEmail}</div>`
+    : `<div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:14px;color:${BRAND.ink};">${safeName}</div>
+       <div style="font-family:Poppins,Arial,sans-serif;font-size:12px;color:${BRAND.gray};margin-top:2px;">
+         <a href="mailto:${safeEmail}" style="color:${BRAND.green};text-decoration:none;">${safeEmail}</a>
+       </div>`;
+  const footerNote = forEnquirer
+    ? "We'll reply from this address. If you need to add anything, just reply to this email."
+    : `Reply to this email to respond directly to ${safeName}.`;
+  const ctaHref = forEnquirer
+    ? `${escapeHtml(site)}/shop`
+    : `mailto:${safeEmail}?subject=${encodeURIComponent(`Re: ${subject}`)}`;
+  const ctaLabel = forEnquirer ? "BROWSE THE SHOP" : "REPLY TO ENQUIRY";
+  const disclaimer = forEnquirer
+    ? "You're receiving this copy because you submitted the contact form on Doron Goldstein Photography."
+    : "You're receiving this because someone submitted the contact form on Doron Goldstein Photography.";
+  const preview = forEnquirer
+    ? `We received your message — ${safeSubject}`
+    : `New enquiry from ${safeName} — ${safeSubject}`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -441,12 +475,12 @@ export function buildContactEmailHtml({ name, email, subject, message, dateLabel
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <meta name="color-scheme" content="light"/>
-  <title>Website enquiry — ${safeSubject}</title>
+  <title>${forEnquirer ? "We received your message" : "Website enquiry"} — ${safeSubject}</title>
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 </head>
 <body style="margin:0;padding:0;background:${BRAND.wall};color:${BRAND.ink};">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
-    New enquiry from ${safeName} — ${safeSubject}
+    ${preview}
   </div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.wall};padding:32px 12px;">
     <tr>
@@ -464,27 +498,24 @@ export function buildContactEmailHtml({ name, email, subject, message, dateLabel
           <tr>
             <td style="background:${BRAND.greenSoft};padding:14px 28px;text-align:center;border-bottom:1px solid ${BRAND.line};">
               <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:11px;letter-spacing:0.22em;color:${BRAND.green};font-weight:500;">
-                WEBSITE ENQUIRY
+                ${eyebrow}
               </div>
             </td>
           </tr>
           <tr>
             <td style="padding:36px 28px 28px;">
               <h1 style="margin:0 0 14px;font-family:Jost,Poppins,Century Gothic,Futura,Arial,sans-serif;font-size:28px;font-weight:300;line-height:1.2;color:${BRAND.ink};letter-spacing:0.01em;">
-                New message
+                ${title}
               </h1>
               <p style="margin:0 0 24px;font-family:Poppins,Arial,sans-serif;font-size:15px;line-height:1.6;color:${BRAND.gray};font-weight:300;">
-                You've received a new enquiry from <strong style="color:${BRAND.ink}">${safeName}</strong>.
+                ${intro}
               </p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.wall};border-radius:4px;margin-bottom:28px;">
                 <tr>
                   <td style="padding:14px 16px;width:50%;vertical-align:top;">
-                    <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:10px;letter-spacing:0.16em;color:${BRAND.gray};margin-bottom:4px;">FROM</div>
-                    <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:14px;color:${BRAND.ink};">${safeName}</div>
-                    <div style="font-family:Poppins,Arial,sans-serif;font-size:12px;color:${BRAND.gray};margin-top:2px;">
-                      <a href="mailto:${safeEmail}" style="color:${BRAND.green};text-decoration:none;">${safeEmail}</a>
-                    </div>
+                    <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:10px;letter-spacing:0.16em;color:${BRAND.gray};margin-bottom:4px;">${metaLeftLabel}</div>
+                    ${metaLeftValue}
                   </td>
                   <td style="padding:14px 16px;width:50%;vertical-align:top;text-align:right;">
                     <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:10px;letter-spacing:0.16em;color:${BRAND.gray};margin-bottom:4px;">DATE</div>
@@ -512,14 +543,14 @@ export function buildContactEmailHtml({ name, email, subject, message, dateLabel
               </table>
 
               <p style="margin:28px 0 0;font-family:Poppins,Arial,sans-serif;font-size:13px;line-height:1.55;color:${BRAND.gray};">
-                Reply to this email to respond directly to ${safeName}.
+                ${footerNote}
               </p>
 
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;">
                 <tr>
                   <td style="background:${BRAND.green};border-radius:4px;">
-                    <a href="mailto:${safeEmail}?subject=${encodeURIComponent(`Re: ${subject}`)}" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">
-                      REPLY TO ENQUIRY
+                    <a href="${ctaHref}" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">
+                      ${ctaLabel}
                     </a>
                   </td>
                 </tr>
@@ -541,7 +572,7 @@ export function buildContactEmailHtml({ name, email, subject, message, dateLabel
           </tr>
         </table>
         <div style="font-family:Poppins,Arial,sans-serif;font-size:11px;color:#9a9a94;margin-top:18px;line-height:1.5;max-width:560px;">
-          You're receiving this because someone submitted the contact form on Doron Goldstein Photography.
+          ${disclaimer}
         </div>
       </td>
     </tr>

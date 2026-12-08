@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { isAllowedOrigin, looksLikeEmail, scrubText } from "@/lib/security";
+import { buildContactEmailHtml } from "@/lib/order-email";
 
 /**
  * POST /api/contact
@@ -46,13 +47,7 @@ export async function POST(req) {
       return NextResponse.json({ ok: true, skipped: true });
     }
 
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:560px">
-        <h2>New website enquiry</h2>
-        <p><b>From:</b> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p>
-        <p><b>Subject:</b> ${escapeHtml(subject)}</p>
-        <pre style="white-space:pre-wrap;font-family:inherit;background:#f6f6f4;padding:12px;border-radius:6px">${escapeHtml(msg)}</pre>
-      </div>`;
+    const html = buildContactEmailHtml({ name, email, subject, message: msg });
 
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -76,12 +71,4 @@ export async function POST(req) {
     console.error("[contact]", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
-}
-
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }

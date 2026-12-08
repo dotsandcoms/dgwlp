@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X, ShoppingBag, User, Minus, Plus, Trash2, Check, ShieldCheck, Search } from "lucide-react";
+import { Menu, X, ShoppingCart, User, Minus, Plus, Trash2, Check, ShieldCheck, Search } from "lucide-react";
 import { C, HEAD, colourFromCategory } from "@/lib/pricing";
 import { matchProductQuery, inferAnimalTags, primaryAnimalLabel } from "@/lib/product-tags";
 import { useDisplayCurrency } from "@/lib/use-public-settings";
@@ -300,7 +300,7 @@ export function Header() {
             <button onClick={() => setSearchOpen(true)} className="hover:opacity-60" aria-label="Search" title="Search"><Search size={18} /></button>
             <AccountMenu />
             <button onClick={() => cart.setOpen(true)} className="relative hover:opacity-60">
-              <ShoppingBag size={19} />
+              <ShoppingCart size={19} />
               {cart.count > 0 && <span className="absolute -top-2 -right-2 text-[10px] text-white rounded-full w-[17px] h-[17px] flex items-center justify-center" style={{ background: C.green }}>{cart.count}</span>}
             </button>
           </nav>
@@ -308,7 +308,7 @@ export function Header() {
             <CurrencySelect compact />
             <AccountMenu />
             <button onClick={() => setSearchOpen(true)} aria-label="Search"><Search size={20} /></button>
-            <button onClick={() => cart.setOpen(true)} className="relative"><ShoppingBag size={20} />
+            <button onClick={() => cart.setOpen(true)} className="relative"><ShoppingCart size={20} />
               {cart.count > 0 && <span className="absolute -top-2 -right-2 text-[10px] text-white rounded-full w-[16px] h-[16px] flex items-center justify-center" style={{ background: C.green }}>{cart.count}</span>}
             </button>
             <button onClick={() => setOpen(true)} aria-label="Menu"><Menu size={22} /></button>
@@ -367,7 +367,7 @@ export function CartDrawer() {
         </div>
         {cart.items.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <ShoppingBag size={34} color={C.gray} />
+            <ShoppingCart size={34} color={C.gray} />
             <p className="text-neutral-500 text-[14px]">Your cart is empty.</p>
             <Pill size="sm" onClick={() => cart.setOpen(false)}>Keep browsing</Pill>
           </div>

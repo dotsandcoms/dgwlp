@@ -38,7 +38,7 @@ export const LEGAL_DOCS = {
       },
       {
         heading: "Products",
-        body: "We sell signed, limited-edition fine-art photographic prints on archival paper and canvas. Images on the Site are representative; slight variation in colour can occur between screen and print. Edition details and finishes are as described on each product page at the time of order.",
+        body: "We sell high quality photographic prints on 220gsm matte paper and 360gsm cotton canvas. Edition details and finishes are as described on each product page at the time of order.",
       },
       {
         heading: "Orders & payment",
@@ -46,11 +46,11 @@ export const LEGAL_DOCS = {
       },
       {
         heading: "Copyright",
-        body: "All photographs and Site content remain the copyright of Doron Goldstein / Doron Goldstein Photography. Purchase of a print is for personal display only. You may not reproduce, publish, redistribute, or commercially exploit the image without written permission.",
+        body: "All photographs and Site content remain the copyright of Doron Wildlife Photography. Purchase of a print is for personal display only. You may not reproduce, publish, redistribute, or commercially exploit the image without written permission.",
       },
       {
         heading: "Returns",
-        body: "Because prints are made to order and signed, we do not offer change-of-mind returns. If your order arrives damaged or defective, please contact us within 7 days of delivery with photos of the packaging and print so we can arrange a repair, replacement, or refund as appropriate.",
+        body: "Because prints are made to order, we do not offer change-of-mind returns. If your order arrives damaged or defective, please contact us within 7 days of delivery with photos or video of the packaging and print so we can arrange a repair, replacement as appropriate.",
       },
       {
         heading: "Liability",
@@ -68,7 +68,7 @@ export const LEGAL_DOCS = {
     sections: [
       {
         heading: "South Africa",
-        body: "We ship nationwide by courier. Standard and express options (and any free-shipping threshold) are shown at checkout and may change. Delivery times are estimates from dispatch and exclude weekends and public holidays. You are responsible for providing a complete, accurate address and any access notes.",
+        body: "We ship nationwide by courier standard shipping option is shown at checkout. Delivery times are estimates from order confirmation and exclude weekends and public holidays. You are responsible for providing a complete, accurate address and any access notes.",
       },
       {
         heading: "International",
@@ -98,7 +98,7 @@ export const LEGAL_DOCS = {
     sections: [
       {
         heading: "Made to order",
-        body: "Doron Goldstein Wildlife Photography prints are produced to order as fine-art photographic prints on archival paper or canvas. Because each piece is custom-made (and often signed), we are unable to offer change-of-mind returns or exchanges once production has begun.",
+        body: "Doron Goldstein Wildlife Photography prints are produced to order as high quality photographic prints on 360gsm cotton canvas and 220gsm matte paper. Because each piece is custom-made, we are unable to offer change-of-mind returns or exchanges once production has begun.",
       },
       {
         heading: "Choosing the right print",
@@ -106,11 +106,11 @@ export const LEGAL_DOCS = {
       },
       {
         heading: "Damaged or defective deliveries",
-        body: "If your order arrives damaged or defective, please contact us within 14 days of delivery at orders@dgwlp.co.za. Include your order number and clear photos (and, where possible, a short video) of the packaging and the print. Do not discard the packaging until we have confirmed next steps.\n\nWhere shipping damage or a production defect is confirmed, we will arrange a reprint, repair, or refund as appropriate. Reprint or replacement under this section is at no extra cost when the conditions above are met.",
+        body: "If your order arrives damaged or defective, please contact us within 7 days of delivery at orders@dgwlp.co.za. Include your order number and clear photos and or video of the packaging and the print. Do not discard the packaging until we have confirmed next steps.\n\nWhere shipping damage is confirmed, we will arrange a reprint and a replacement as appropriate. Reprint or replacement under this section is at no extra cost when the conditions above are met.",
       },
       {
         heading: "Framed prints",
-        body: "Framed works are packed carefully for courier transport. Minor marks on a frame can often be touched up by a local framer. If glass or frame damage occurs in transit, contact us promptly with photos so we can advise — we may replace the print under the damaged-delivery process above; frame or glass replacement may be quoted separately depending on the circumstances.",
+        body: "Framed works are packed carefully for courier transport. If glass or frame damage occurs in transit, contact us promptly with photos and or video so we can advise — we may replace the print under the damaged-delivery process above",
       },
       {
         heading: "Refunds outside standard policy",
@@ -206,7 +206,7 @@ export function LegalModal({ docKey, onClose }) {
             </section>
           ))}
           <p className="text-[12px] text-neutral-400 pt-2" style={{ borderTop: `1px solid ${C.line}` }}>
-            Doron Goldstein Photography · Pretoria, South Africa ·{" "}
+            Doron Goldstein Wildlife Photography · Pretoria, South Africa ·{" "}
             <a href={`mailto:${ORDERS_EMAIL}`} className="underline underline-offset-2 hover:opacity-80" style={{ color: C.green }}>
               {ORDERS_EMAIL}
             </a>

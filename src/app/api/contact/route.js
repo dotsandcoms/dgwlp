@@ -66,9 +66,14 @@ export async function POST(req) {
       }),
     });
 
-    if (!res.ok) return NextResponse.json({ error: "Send failed" }, { status: 502 });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error("[contact] Resend failed", res.status, detail.slice(0, 300));
+      return NextResponse.json({ error: "Send failed" }, { status: 502 });
+    }
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (e) {
+    console.error("[contact]", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

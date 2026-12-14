@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
   peachConfigured,
+  peachOrchestrationConfigured,
   createPeachCheckout,
   newPeachMerchantTxId,
   peachInvoiceId,
@@ -21,7 +22,7 @@ export async function POST(req) {
         { status: 503 }
       );
     }
-    if (!process.env.PEACH_SECRET_TOKEN) {
+    if (!peachOrchestrationConfigured() && !process.env.PEACH_SECRET_TOKEN) {
       return NextResponse.json(
         { error: "PEACH_SECRET_TOKEN is required to verify payment callbacks securely." },
         { status: 503 }
@@ -95,9 +96,23 @@ export async function POST(req) {
     const givenName = nameParts[0] || "Customer";
     const surname = nameParts.slice(1).join(" ") || "Shopper";
 
+    const billingAddress = {
+      line1: orderDelivery.street || orderDelivery.line1 || undefined,
+      line2: orderDelivery.suburb || orderDelivery.line2 || undefined,
+      city: orderDelivery.city || undefined,
+      state: orderDelivery.province || undefined,
+      zip: orderDelivery.postal || undefined,
+      country: (orderDelivery.countryCode || (orderDelivery.destination === "international" ? undefined : "ZA")),
+      first_name: givenName.slice(0, 48),
+      last_name: surname.slice(0, 48),
+    };
+
     const checkout = await createPeachCheckout({
       amount,
+      amountCents: order.total_cents,
       currency: "ZAR",
+      orderNo: order.order_no,
+      email: order.email || userData.user.email || undefined,
       merchantTransactionId,
       merchantInvoiceId: peachInvoiceId(order.order_no),
       shopperResultUrl: `${site}/api/peach/result`,
@@ -110,17 +125,21 @@ export async function POST(req) {
         surname: surname.slice(0, 48),
         email: order.email || userData.user.email || undefined,
         mobile: orderDelivery.phone || undefined,
+        billing: { address: billingAddress, email: order.email || userData.user.email || undefined, phone: orderDelivery.phone || undefined },
+        shipping: { address: billingAddress },
       },
       customParameters: {
         order_no: order.order_no,
       },
     });
 
+    const paymentRef = checkout.paymentId || merchantTransactionId;
     const delivery = {
       ...orderDelivery,
       peach: {
         checkoutId: checkout.checkoutId || null,
-        merchantTransactionId,
+        paymentId: checkout.paymentId || checkout.checkoutId || null,
+        merchantTransactionId: paymentRef,
         startedAt: new Date().toISOString(),
       },
     };
@@ -131,7 +150,7 @@ export async function POST(req) {
       .update({
         status: "pending",
         payment_provider: "peach",
-        payment_ref: merchantTransactionId,
+        payment_ref: paymentRef,
         delivery,
       })
       .eq("id", order.id);

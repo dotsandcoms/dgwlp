@@ -346,14 +346,14 @@ export function LiveSettings({ toast }) {
         onToggle={toggle}
       >
         <p className="text-[14px] text-neutral-700 leading-relaxed">
-          Card, Pay by Bank, Capitec Pay and digital wallets are processed through Peach Hosted Checkout.
+          Card, Apple Pay, Google Pay and Scan to Pay are processed through Peach Hosted Checkout.
         </p>
         <p className="text-[13px] text-neutral-500 mt-3 leading-relaxed">
-          Configure <code className="text-[11px]">PEACH_ENTITY_ID</code>, <code className="text-[11px]">PEACH_CLIENT_ID</code>,{" "}
-          <code className="text-[11px]">PEACH_CLIENT_SECRET</code>, <code className="text-[11px]">PEACH_MERCHANT_ID</code>,{" "}
-          <code className="text-[11px]">PEACH_SECRET_TOKEN</code> and <code className="text-[11px]">PEACH_SANDBOX</code> in
-          Vercel / <code className="text-[11px]">.env.local</code>. Set webhook URL to{" "}
-          <code className="text-[11px]">/api/peach/notify</code>.
+          Configure <code className="text-[11px]">PEACH_ORCHESTRATION_SECRET_KEY</code> (and
+          optional <code className="text-[11px]">PEACH_PAYMENT_RESPONSE_HASH_KEY</code>) in
+          Vercel / <code className="text-[11px]">.env.local</code>. Set the Orchestration webhook URL to{" "}
+          <code className="text-[11px]">/api/peach/notify</code> and return URL to{" "}
+          <code className="text-[11px]">/api/peach/result</code>.
         </p>
       </AccordionSection>
 

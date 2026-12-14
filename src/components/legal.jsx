@@ -46,11 +46,11 @@ export const LEGAL_DOCS = {
       },
       {
         heading: "Copyright",
-        body: "All photographs and Site content remain the copyright of Doron Wildlife Photography. Purchase of a print is for personal display only. You may not reproduce, publish, redistribute, or commercially exploit the image without written permission.",
+        body: "All photographs and Site content remain the copyright of Doron Goldstein Wildlife Photography. Purchase of a print is for personal display only. You may not reproduce, publish, redistribute, or commercially exploit the image without written permission.",
       },
       {
         heading: "Returns",
-        body: "Because prints are made to order, we do not offer change-of-mind returns. If your order arrives damaged or defective, please contact us within 7 days of delivery with photos or video of the packaging and print so we can arrange a repair, replacement as appropriate.",
+        body: "Because prints are made to order, we do not offer change-of-mind returns. If your order arrives damaged or defective, please contact us within 7 days of delivery with photos or video of the packaging and print so we can arrange a reprint, replacement as appropriate.",
       },
       {
         heading: "Liability",

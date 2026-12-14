@@ -451,7 +451,7 @@ export function Footer() {
         </div>
       </div>
       <div className="text-center text-[11px] py-5 opacity-50 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-3" style={{ borderTop: "1px solid #333" }}>
-        <span>© 2026 Doron Goldstein Photography</span>
+        <span>© 2026 Doron Goldstein Wildlife Photography</span>
         <span className="hidden sm:inline opacity-40">·</span>
         <a href="https://dotsandcoms.co.za" target="_blank" rel="noopener noreferrer" className="hover:opacity-100 opacity-80 transition-opacity">
           Developed by Dotsandcoms

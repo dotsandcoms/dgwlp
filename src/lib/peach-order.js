@@ -114,6 +114,9 @@ export async function confirmAndMarkPeachPaid({
       return { ok: false, reason: "status_query_failed", error: e?.message };
     }
     if (!status.success) {
+      if (status.open || status.status === "processing" || status.status === "requires_customer_action") {
+        return { ok: false, reason: "pending", resultCode: status.resultCode || status.status };
+      }
       return { ok: false, reason: "not_successful", resultCode: status.resultCode };
     }
   }
@@ -163,9 +166,15 @@ export async function markPeachOrderPaid({
       .from("orders")
       .select("id,order_no,status,total_cents,payment_ref,delivery")
       .eq("payment_provider", "peach")
-      .in("status", ["pending", "quote_accepted", "quote_sent"])
-      .limit(50);
-    existing = (rows || []).find((r) => r.delivery?.peach?.checkoutId === checkoutId) || null;
+      .in("status", ["pending", "quote_accepted", "quote_sent", "paid"])
+      .limit(80);
+    existing =
+      (rows || []).find(
+        (r) =>
+          r.delivery?.peach?.checkoutId === checkoutId ||
+          r.delivery?.peach?.paymentId === checkoutId ||
+          r.payment_ref === checkoutId
+      ) || null;
   }
   if (!existing && orderNo) {
     const { data } = await sb

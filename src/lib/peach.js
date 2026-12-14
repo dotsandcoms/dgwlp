@@ -1,15 +1,22 @@
 import crypto from "crypto";
+import {
+  peachOrchestrationConfigured,
+  createPeachOrchestrationCheckout,
+  getPeachOrchestrationStatus,
+} from "@/lib/peach-orchestration";
 
 /**
- * Peach Payments Hosted Checkout V2 helpers (sandbox + live).
- * Credentials: sandbox-dashboard.peachpayments.com → Checkout → API keys
- * Docs: https://developer.peachpayments.com/docs/v2-checkout-hosted
+ * Peach Payments helpers.
+ * Prefers Orchestration hosted checkout when PEACH_ORCHESTRATION_SECRET_KEY is set
+ * (https://playground.sandbox-next.peachpayments.com). Falls back to classic
+ * Hosted Checkout V2 (sandbox-dashboard.peachpayments.com).
  */
 
 const tokenCache = { token: null, expiresAt: 0 };
 
 /** @returns {boolean} */
 export function peachConfigured() {
+  if (peachOrchestrationConfigured()) return true;
   return Boolean(
     process.env.PEACH_ENTITY_ID &&
       process.env.PEACH_CLIENT_ID &&
@@ -17,6 +24,8 @@ export function peachConfigured() {
       process.env.PEACH_MERCHANT_ID
   );
 }
+
+export { peachOrchestrationConfigured };
 
 /** @returns {boolean} */
 export function peachIsSandbox() {
@@ -91,6 +100,9 @@ export function isPeachSuccessCode(code) {
  */
 export async function getPeachCheckoutStatus(checkoutId) {
   if (!checkoutId) throw new Error("checkoutId required");
+  if (peachOrchestrationConfigured()) {
+    return getPeachOrchestrationStatus(checkoutId);
+  }
   const token = await getPeachAccessToken();
   const { checkout } = peachEndpoints();
   const res = await fetch(`${checkout}/v2/checkout/${encodeURIComponent(checkoutId)}/status`, {
@@ -152,7 +164,26 @@ export async function createPeachCheckout(opts) {
     customer,
     customParameters,
     siteUrl,
+    amountCents,
+    orderNo,
+    email,
   } = opts;
+
+  if (peachOrchestrationConfigured()) {
+    const cents = amountCents != null ? amountCents : Math.round(Number(amount) * 100);
+    return createPeachOrchestrationCheckout({
+      amountCents: cents,
+      currency,
+      orderNo: orderNo || merchantInvoiceId,
+      returnUrl: shopperResultUrl,
+      email: email || customer?.email,
+      name: [customer?.givenName, customer?.surname].filter(Boolean).join(" ") || undefined,
+      phone: customer?.mobile,
+      billing: customer?.billing,
+      shipping: customer?.shipping,
+      siteUrl,
+    });
+  }
 
   const token = await getPeachAccessToken();
   const { checkout } = peachEndpoints();

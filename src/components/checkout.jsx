@@ -115,6 +115,7 @@ export function CheckoutFlow() {
         : peach === "failed" ? "Payment failed — please try again."
           : peach === "invalid" ? "Payment could not be verified. Contact us if you were charged."
             : peach === "error" ? "Payment error — please try again or contact us."
+              : peach === "pending" ? "Payment is still confirming — we'll update your order as soon as Peach clears it."
               : null;
     if (msg) toast(msg);
   }, [toast]);
@@ -452,7 +453,7 @@ export function CheckoutFlow() {
                 <CreditCard size={18} color={C.green} />
                 <div>
                   <div className="text-[14px]" style={{ fontFamily: HEAD }}>Peach Payments</div>
-                  <div className="text-[12px] text-neutral-500">Cards · Pay by Bank · digital wallets</div>
+                  <div className="text-[12px] text-neutral-500">Cards · Apple Pay · Google Pay · Scan to Pay</div>
                 </div>
               </div>
               {addr && (
@@ -703,6 +704,10 @@ export function Confirmation() {
     } catch {}
     try {
       setAwaitingQuote(new URLSearchParams(window.location.search).get("quote") === "1");
+      const peach = new URLSearchParams(window.location.search).get("peach");
+      if (peach === "pending") {
+        /* confirmation page still shown; payment webhook / refresh will settle */
+      }
     } catch {}
   }, []);
 

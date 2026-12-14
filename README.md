@@ -60,11 +60,11 @@ Checkout redirects to the selected gateway. Orders are marked **paid** only afte
 server-side verification (signatures + amount match + provider confirmation).
 
 - **PayFast** → `/api/payfast/checkout` (signed form) · `/api/payfast/notify` (ITN)
-- **Peach Payments** → `/api/peach/checkout` (Hosted Checkout V2) · `/api/peach/notify` · `/api/peach/result`
+- **Peach Payments** → `/api/peach/checkout` (Orchestration Hosted Checkout) · `/api/peach/notify` · `/api/peach/result`
 
-Set sandbox keys in `.env.local` (see `.env.local.example`). In the Peach sandbox
-Dashboard, allowlist your domain (`localhost` for local tests) and set webhook URL
-`https://your-domain/api/peach/notify`. PayFast notify:
+Set `PEACH_ORCHESTRATION_SECRET_KEY` in `.env.local` (see `.env.local.example`).
+On the Orchestration profile set webhook URL `https://your-domain/api/peach/notify`
+and use return URL `/api/peach/result`. PayFast notify:
 `https://your-domain/api/payfast/notify`.
 
 ---

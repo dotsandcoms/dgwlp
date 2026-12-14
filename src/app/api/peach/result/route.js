@@ -1,60 +1,141 @@
 import { NextResponse } from "next/server";
 import { confirmAndMarkPeachPaid, parsePeachIncoming } from "@/lib/peach-order";
+import {
+  peachOrchestrationConfigured,
+  verifyPeachOrchestrationReturnSignature,
+} from "@/lib/peach-orchestration";
 
 function siteBase() {
   return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
+function redirectPaid() {
+  return NextResponse.redirect(`${siteBase()}/order/success?peach=paid`, 303);
+}
+function redirectCheckout(flag) {
+  return NextResponse.redirect(`${siteBase()}/checkout?peach=${flag}`, 303);
+}
+
 /**
- * POST /api/peach/result
- * shopperResultUrl — Peach POSTs here after checkout.
- * We verify the payload signature (if configured) AND re-query Peach status before marking paid.
+ * Orchestration return_url. Browser params are a hint only — we re-query Peach.
+ * @param {Record<string, string>} params
  */
-export async function POST(req) {
-  try {
+async function handleOrchestrationReturn(params) {
+  const paymentId = params.payment_id || params.paymentId || "";
+  if (!paymentId) return redirectCheckout("invalid");
+
+  verifyPeachOrchestrationReturnSignature(params);
+
+  const result = await confirmAndMarkPeachPaid({
+    checkoutId: paymentId,
+    merchantTransactionId: paymentId,
+    orderNo: params.order_no || "",
+    claimedAmount: params.amount ? String(Number(params.amount) / 100) : undefined,
+  });
+
+  if (result.ok) return redirectPaid();
+  if (result.reason === "pending") {
+    return NextResponse.redirect(`${siteBase()}/order/success?peach=pending`, 303);
+  }
+  if (result.reason === "not_successful") {
+    const status = String(params.status || result.resultCode || "");
+    const cancelled = /cancel/i.test(status) || status === "cancelled";
+    return redirectCheckout(cancelled ? "cancelled" : "failed");
+  }
+  console.warn("[peach/result] orchestration confirm failed", result);
+  return redirectCheckout("error");
+}
+
+async function paramsFromRequest(req) {
+  const url = new URL(req.url);
+  /** @type {Record<string, string>} */
+  const params = {};
+  url.searchParams.forEach((v, k) => {
+    params[k] = v;
+  });
+  if (req.method === "POST") {
     const raw = await req.text();
-    const parsed = parsePeachIncoming(raw, {
-      contentType: req.headers.get("content-type") || "",
-      // Signature required whenever secret token is configured
-      requireSignature: Boolean(process.env.PEACH_SECRET_TOKEN),
+    const ct = req.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      try {
+        const json = JSON.parse(raw || "{}");
+        for (const [k, v] of Object.entries(json)) {
+          if (v != null && typeof v !== "object") params[k] = String(v);
+        }
+      } catch {
+        /* ignore */
+      }
+    } else {
+      for (const [k, v] of new URLSearchParams(raw || "")) params[k] = v;
+    }
+    return { params, raw };
+  }
+  return { params, raw: "" };
+}
+
+async function handleClassic(req, raw) {
+  const parsed = parsePeachIncoming(raw, {
+    contentType: req.headers.get("content-type") || "",
+    requireSignature: Boolean(process.env.PEACH_SECRET_TOKEN),
+  });
+
+  if (!parsed.ok) {
+    console.warn("[peach/result] rejected", parsed.error);
+    return redirectCheckout("invalid");
+  }
+
+  if (parsed.checkoutId) {
+    const result = await confirmAndMarkPeachPaid({
+      checkoutId: parsed.checkoutId,
+      merchantTransactionId: parsed.merchantTransactionId,
+      orderNo: parsed.orderNo,
+      claimedAmount: parsed.amount,
     });
-
-    if (!parsed.ok) {
-      console.warn("[peach/result] rejected", parsed.error);
-      return NextResponse.redirect(`${siteBase()}/checkout?peach=invalid`, 303);
+    if (result.ok) return redirectPaid();
+    if (result.reason === "pending") {
+      return NextResponse.redirect(`${siteBase()}/order/success?peach=pending`, 303);
     }
-
-    if (parsed.checkoutId) {
-      const result = await confirmAndMarkPeachPaid({
-        checkoutId: parsed.checkoutId,
-        merchantTransactionId: parsed.merchantTransactionId,
-        orderNo: parsed.orderNo,
-        claimedAmount: parsed.amount,
-      });
-      if (result.ok) {
-        return NextResponse.redirect(`${siteBase()}/order/success?peach=paid`, 303);
-      }
-      if (result.reason === "not_successful") {
-        const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
-        return NextResponse.redirect(`${siteBase()}/checkout?peach=${cancelled ? "cancelled" : "failed"}`, 303);
-      }
-      console.warn("[peach/result] confirm failed", result);
-      return NextResponse.redirect(`${siteBase()}/checkout?peach=error`, 303);
+    if (result.reason === "not_successful") {
+      const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
+      return redirectCheckout(cancelled ? "cancelled" : "failed");
     }
+    console.warn("[peach/result] confirm failed", result);
+    return redirectCheckout("error");
+  }
 
-    if (parsed.success) {
-      // No checkoutId — cannot safely verify; refuse to mark paid
-      console.warn("[peach/result] success payload missing checkoutId");
+  if (parsed.success) {
+    console.warn("[peach/result] success payload missing checkoutId");
+  }
+
+  const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
+  return redirectCheckout(cancelled ? "cancelled" : "failed");
+}
+
+/**
+ * GET/POST /api/peach/result
+ * Orchestration returns the shopper here with payment_id.
+ * Classic Checkout V2 POSTs a signed form.
+ */
+async function handle(req) {
+  try {
+    const { params, raw } = await paramsFromRequest(req);
+    if (peachOrchestrationConfigured() && (params.payment_id || params.paymentId)) {
+      return handleOrchestrationReturn(params);
     }
-
-    const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
-    return NextResponse.redirect(`${siteBase()}/checkout?peach=${cancelled ? "cancelled" : "failed"}`, 303);
+    if (req.method === "GET") {
+      return NextResponse.redirect(`${siteBase()}/checkout`, 303);
+    }
+    return handleClassic(req, raw);
   } catch (e) {
     console.error("[peach/result]", e);
-    return NextResponse.redirect(`${siteBase()}/checkout?peach=error`, 303);
+    return redirectCheckout("error");
   }
 }
 
-export async function GET() {
-  return NextResponse.redirect(`${siteBase()}/checkout`, 303);
+export async function GET(req) {
+  return handle(req);
+}
+
+export async function POST(req) {
+  return handle(req);
 }

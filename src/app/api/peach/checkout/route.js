@@ -8,6 +8,7 @@ import {
   peachInvoiceId,
 } from "@/lib/peach";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { requestSiteOrigin } from "@/lib/security";
 
 /**
  * POST /api/peach/checkout
@@ -89,7 +90,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Order total must be greater than zero" }, { status: 400 });
     }
 
-    const site = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+    const site = requestSiteOrigin(req);
     const merchantTransactionId = newPeachMerchantTxId();
     const orderDelivery = order.delivery && typeof order.delivery === "object" ? order.delivery : {};
     const nameParts = String(orderDelivery.name || userData.user.user_metadata?.full_name || "").trim().split(/\s+/);
@@ -163,6 +164,10 @@ export async function POST(req) {
     });
   } catch (e) {
     console.error("[peach/checkout]", e);
-    return NextResponse.json({ error: e?.message || "Could not start Peach checkout" }, { status: 500 });
+    const raw = e?.message || "Could not start Peach checkout";
+    const error = /PhoneDetails|Json deserialize error/i.test(raw)
+      ? "Could not start Peach checkout with the mobile number on this order. Please try again or contact us."
+      : raw;
+    return NextResponse.json({ error }, { status: 500 });
   }
 }

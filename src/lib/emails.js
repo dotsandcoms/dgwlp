@@ -124,6 +124,20 @@ export async function sendOrderStatusEmailClient(order, status) {
     // still send without images
   }
 
+  try {
+    const res = await fetch("/api/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: status || "receipt", order: payload }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && !data.error) {
+      return { ok: true, skipped: data.skipped, messageId: data.messageId };
+    }
+  } catch {
+    // Fall through to the edge function if the app mail route is unavailable.
+  }
+
   return sendEmail({
     to,
     template: status || "receipt",

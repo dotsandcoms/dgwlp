@@ -5,7 +5,7 @@
  * Brand tokens mirror the storefront (olive, ink, soft wall background, Jost/Poppins).
  */
 
-import { looksLikeEmail, scrubText } from "@/lib/security";
+import { looksLikeEmail, publicSiteUrl, scrubText } from "@/lib/security";
 import { MATERIALS, FRAME_COLOURS } from "@/lib/pricing";
 
 const BRAND = {
@@ -171,7 +171,7 @@ export function formatItemSummary(item) {
 }
 
 function siteBaseUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://dgwlp.vercel.app").replace(/\/$/, "");
+  return publicSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 }
 
 function formatDeliveryBlock(delivery) {
@@ -433,7 +433,7 @@ export function buildContactEmailHtml({
   dateLabel,
   variant = "admin",
 }) {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://dgwlp.co.za").replace(/\/$/, "");
+  const site = publicSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
   const when =
     dateLabel ||
     new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -709,8 +709,8 @@ export async function sendOrderStatusEmailByOrderNo(sb, orderNo, type) {
 
 /**
  * Send a transactional order email.
- * Prefers the Supabase `send-email` edge function (service role); falls back to
- * direct Resend when SUPABASE_SERVICE_ROLE_KEY / function is unavailable.
+ * Prefers direct Resend so buttons use the live domain; falls back to the
+ * Supabase `send-email` edge function when RESEND_API_KEY is unset.
  * @param {{ type?: string, order: object }} opts
  * @returns {Promise<{ ok?: boolean, skipped?: boolean, error?: string }>}
  */
@@ -726,26 +726,21 @@ export async function sendOrderStatusEmail({ type, order }) {
 
   const resolved = resolveEmailType(type);
 
-  // Preferred path: Supabase edge function
-  try {
-    const { sendOrderStatusEmailServer } = await import("@/lib/emails");
-    const viaFn = await sendOrderStatusEmailServer(order, resolved);
-    if (viaFn?.ok) return viaFn;
-    if (viaFn?.error && !viaFn?.skipped) {
-      // Fall through to direct Resend if the function isn't deployed yet
-      console.warn("send-email edge function failed, falling back:", viaFn.error);
-    } else if (viaFn?.skipped) {
-      // no supabase service key — try direct Resend
-    } else {
-      return viaFn;
-    }
-  } catch (e) {
-    console.warn("send-email invoke error, falling back:", e?.message || e);
-  }
-
   const key = process.env.RESEND_API_KEY;
+  // Prefer Resend on this app so email buttons use the live domain.
+  // The edge function SITE_URL secret still points at dgwlp.vercel.app.
+  if (!key) {
+    try {
+      const { sendOrderStatusEmailServer } = await import("@/lib/emails");
+      const viaFn = await sendOrderStatusEmailServer(order, resolved);
+      if (viaFn?.ok || viaFn?.skipped) return viaFn;
+      if (viaFn?.error) return viaFn;
+    } catch (e) {
+      console.warn("send-email invoke error:", e?.message || e);
+    }
+    return { skipped: true };
+  }
   const from = process.env.EMAIL_FROM || "Doron Goldstein Photography <onboarding@resend.dev>";
-  if (!key) return { skipped: true };
 
   const orderId = scrubText(String(order.id || ""), 40) || "order";
   const subject = STATUS_COPY[resolved].subject(orderId);

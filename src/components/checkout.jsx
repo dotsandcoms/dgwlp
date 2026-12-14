@@ -239,10 +239,10 @@ export function CheckoutFlow() {
       } catch {}
 
       if (payingOnline) {
-        cart.clear();
-        clearQuotedCheckout();
         toast("Redirecting to Peach Payments…");
         await startPaymentRedirect(order.id || order.order_no);
+        cart.clear();
+        clearQuotedCheckout();
         return;
       }
 
@@ -295,11 +295,11 @@ export function CheckoutFlow() {
         await sendOrderStatusEmailClient(order, "pending");
       } catch {}
 
+      toast("Redirecting to Peach Payments…");
+      await startPaymentRedirect(order.id || order.order_no);
       cart.clear();
       clearQuotedCheckout();
       setQuotedCheckout(null);
-      toast("Redirecting to Peach Payments…");
-      await startPaymentRedirect(order.id || order.order_no);
     } catch (e) {
       toast(friendlyError(e, "Could not place order"));
     } finally {

@@ -16,6 +16,50 @@ const OPEN = new Set([
   "requires_capture",
 ]);
 
+/**
+ * Peach Orchestration billing/shipping phone must be PhoneDetails, not a string.
+ * South African mobiles are stored locally as 082…; Peach wants
+ * `{ country_code: "+27", number: "82…" }`.
+ * @param {string | { number?: string, country_code?: string } | null | undefined} raw
+ * @param {string} [defaultCountry]
+ * @returns {{ number: string, country_code: string } | undefined}
+ */
+export function toPeachPhoneDetails(raw, defaultCountry = "ZA") {
+  if (raw && typeof raw === "object") {
+    const number = String(raw.number || "").replace(/\D/g, "").replace(/^0/, "");
+    const country = String(raw.country_code || "").trim();
+    if (number && country) return { number, country_code: country.startsWith("+") ? country : `+${country}` };
+  }
+
+  const input = String(raw || "").trim();
+  if (!input) return undefined;
+  let digits = input.replace(/\D/g, "");
+  if (!digits) return undefined;
+  if (digits.startsWith("00")) digits = digits.slice(2);
+
+  if (digits.startsWith("27") && digits.length >= 11) {
+    return { country_code: "+27", number: digits.slice(2).replace(/^0/, "") };
+  }
+  if (defaultCountry === "ZA" && digits.startsWith("0") && digits.length === 10) {
+    return { country_code: "+27", number: digits.slice(1) };
+  }
+  if (defaultCountry === "ZA" && digits.length === 9) {
+    return { country_code: "+27", number: digits };
+  }
+  return undefined;
+}
+
+/** National number for Peach string phone fields (max 10 digits, keep leading 0). */
+export function toPeachPhoneString(raw) {
+  const details = toPeachPhoneDetails(raw);
+  if (!details) {
+    const digits = String(raw || "").replace(/\D/g, "");
+    return digits ? digits.slice(0, 10) : undefined;
+  }
+  if (details.country_code === "+27") return `0${details.number}`.slice(0, 10);
+  return details.number.slice(0, 10);
+}
+
 /** @returns {string} */
 export function peachOrchestrationSecret() {
   return String(process.env.PEACH_ORCHESTRATION_SECRET_KEY || "").trim();
@@ -85,6 +129,36 @@ export async function peachOrchestrationFetch(path, opts = {}) {
 }
 
 /**
+ * Peach Address is `{ address, phone: PhoneDetails, email }`.
+ * @param {object | undefined} raw
+ * @param {string | undefined} phone
+ * @param {string | undefined} email
+ */
+function normalizePeachAddress(raw, phone, email) {
+  if (!raw && !phone && !email) return undefined;
+  const src = raw && typeof raw === "object" ? raw : {};
+  const nested = src.address && typeof src.address === "object" ? src.address : src;
+  const phoneDetails = toPeachPhoneDetails(src.phone || phone);
+  const address = {
+    line1: nested.line1 || undefined,
+    line2: nested.line2 || undefined,
+    city: nested.city || undefined,
+    state: nested.state || undefined,
+    zip: nested.zip || undefined,
+    country: nested.country || undefined,
+    first_name: nested.first_name || undefined,
+    last_name: nested.last_name || undefined,
+  };
+  const hasAddress = Object.values(address).some(Boolean);
+  if (!hasAddress && !phoneDetails && !(src.email || email)) return undefined;
+  return {
+    address: hasAddress ? address : undefined,
+    phone: phoneDetails,
+    email: src.email || email || undefined,
+  };
+}
+
+/**
  * Create a Hosted Checkout payment link (shopper pays on Peach).
  * Amount is in minor units (cents).
  */
@@ -121,9 +195,9 @@ export async function createPeachOrchestrationCheckout(opts) {
     return_url: returnUrl,
     email: email || undefined,
     name: name || undefined,
-    phone: phone || undefined,
-    billing: billing || undefined,
-    shipping: shipping || undefined,
+    phone: toPeachPhoneString(phone),
+    billing: normalizePeachAddress(billing, phone, email),
+    shipping: normalizePeachAddress(shipping, phone, email),
     metadata: {
       order_no: String(orderNo),
     },
@@ -152,6 +226,8 @@ export async function createPeachOrchestrationCheckout(opts) {
     body.business_country = process.env.PEACH_BUSINESS_COUNTRY || "ZA";
     body.business_label = process.env.PEACH_BUSINESS_LABEL || "default";
   }
+
+  if (!body.phone) delete body.phone;
 
   const data = await peachOrchestrationFetch("/payments", { method: "POST", body });
   const redirectUrl = data?.payment_link?.link || data?.payment_link?.url || data?.next_action?.redirect_to_url;

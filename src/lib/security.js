@@ -1,10 +1,34 @@
 /** Shared request checks for public API routes. */
 
+/** Live storefront origin used in customer emails and payment returns. */
+export const CANONICAL_SITE_URL = "https://www.dgwlp.co.za";
+
+/**
+ * Public site origin for links. The Vercel default host is rewritten to the
+ * custom domain so email buttons do not send customers to dgwlp.vercel.app.
+ * @param {string} [raw]
+ */
+export function publicSiteUrl(raw) {
+  const fallback = CANONICAL_SITE_URL;
+  const value = String(raw || process.env.NEXT_PUBLIC_SITE_URL || fallback).trim().replace(/\/$/, "");
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    const host = url.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") return url.origin;
+    if (host === "dgwlp.vercel.app" || host === "dgwlp.co.za" || host === "www.dgwlp.co.za") {
+      return fallback;
+    }
+    return url.origin;
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Build allowlist from NEXT_PUBLIC_SITE_URL, including www + apex variants.
  * @param {string} site
  */
-function originAllowlist(site) {
+export function originAllowlist(site) {
   const base = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -23,6 +47,25 @@ function originAllowlist(site) {
     /* ignore bad SITE_URL */
   }
   return [...out];
+}
+
+/**
+ * Origin the shopper is actually using, if it is on the site allowlist.
+ * Keeps Peach return URLs on www, apex, vercel.app, or localhost instead of
+ * forcing a different host from NEXT_PUBLIC_SITE_URL.
+ * @param {Request} req
+ */
+export function requestSiteOrigin(req) {
+  const fallback = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const host = (req?.headers?.get("x-forwarded-host") || req?.headers?.get("host") || "")
+    .split(",")[0]
+    .trim();
+  if (!host) return publicSiteUrl(fallback);
+  const protoHeader = (req.headers.get("x-forwarded-proto") || "").split(",")[0].trim();
+  const proto = protoHeader || (/localhost|127\.0\.0\.1/.test(host) ? "http" : "https");
+  const origin = `${proto}://${host}`.replace(/\/$/, "");
+  if (!originAllowlist(fallback).includes(origin)) return publicSiteUrl(fallback);
+  return publicSiteUrl(origin);
 }
 
 export function isAllowedOrigin(req) {

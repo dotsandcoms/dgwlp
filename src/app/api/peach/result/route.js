@@ -4,25 +4,26 @@ import {
   peachOrchestrationConfigured,
   verifyPeachOrchestrationReturnSignature,
 } from "@/lib/peach-orchestration";
+import { requestSiteOrigin } from "@/lib/security";
 
-function siteBase() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+function siteBase(req) {
+  return requestSiteOrigin(req);
 }
 
-function redirectPaid() {
-  return NextResponse.redirect(`${siteBase()}/order/success?peach=paid`, 303);
+function redirectPaid(req) {
+  return NextResponse.redirect(`${siteBase(req)}/order/success?peach=paid`, 303);
 }
-function redirectCheckout(flag) {
-  return NextResponse.redirect(`${siteBase()}/checkout?peach=${flag}`, 303);
+function redirectCheckout(req, flag) {
+  return NextResponse.redirect(`${siteBase(req)}/checkout?peach=${flag}`, 303);
 }
 
 /**
  * Orchestration return_url. Browser params are a hint only — we re-query Peach.
  * @param {Record<string, string>} params
  */
-async function handleOrchestrationReturn(params) {
+async function handleOrchestrationReturn(req, params) {
   const paymentId = params.payment_id || params.paymentId || "";
-  if (!paymentId) return redirectCheckout("invalid");
+  if (!paymentId) return redirectCheckout(req, "invalid");
 
   verifyPeachOrchestrationReturnSignature(params);
 
@@ -33,17 +34,17 @@ async function handleOrchestrationReturn(params) {
     claimedAmount: params.amount ? String(Number(params.amount) / 100) : undefined,
   });
 
-  if (result.ok) return redirectPaid();
+  if (result.ok) return redirectPaid(req);
   if (result.reason === "pending") {
-    return NextResponse.redirect(`${siteBase()}/order/success?peach=pending`, 303);
+    return NextResponse.redirect(`${siteBase(req)}/order/success?peach=pending`, 303);
   }
   if (result.reason === "not_successful") {
     const status = String(params.status || result.resultCode || "");
     const cancelled = /cancel/i.test(status) || status === "cancelled";
-    return redirectCheckout(cancelled ? "cancelled" : "failed");
+    return redirectCheckout(req, cancelled ? "cancelled" : "failed");
   }
   console.warn("[peach/result] orchestration confirm failed", result);
-  return redirectCheckout("error");
+  return redirectCheckout(req, "error");
 }
 
 async function paramsFromRequest(req) {
@@ -81,7 +82,7 @@ async function handleClassic(req, raw) {
 
   if (!parsed.ok) {
     console.warn("[peach/result] rejected", parsed.error);
-    return redirectCheckout("invalid");
+    return redirectCheckout(req, "invalid");
   }
 
   if (parsed.checkoutId) {
@@ -91,16 +92,16 @@ async function handleClassic(req, raw) {
       orderNo: parsed.orderNo,
       claimedAmount: parsed.amount,
     });
-    if (result.ok) return redirectPaid();
+    if (result.ok) return redirectPaid(req);
     if (result.reason === "pending") {
-      return NextResponse.redirect(`${siteBase()}/order/success?peach=pending`, 303);
+      return NextResponse.redirect(`${siteBase(req)}/order/success?peach=pending`, 303);
     }
     if (result.reason === "not_successful") {
       const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
-      return redirectCheckout(cancelled ? "cancelled" : "failed");
+      return redirectCheckout(req, cancelled ? "cancelled" : "failed");
     }
     console.warn("[peach/result] confirm failed", result);
-    return redirectCheckout("error");
+    return redirectCheckout(req, "error");
   }
 
   if (parsed.success) {
@@ -108,7 +109,7 @@ async function handleClassic(req, raw) {
   }
 
   const cancelled = /cancel/i.test(parsed.resultDescription || "") || String(parsed.resultCode || "").startsWith("100.396");
-  return redirectCheckout(cancelled ? "cancelled" : "failed");
+  return redirectCheckout(req, cancelled ? "cancelled" : "failed");
 }
 
 /**
@@ -120,15 +121,15 @@ async function handle(req) {
   try {
     const { params, raw } = await paramsFromRequest(req);
     if (peachOrchestrationConfigured() && (params.payment_id || params.paymentId)) {
-      return handleOrchestrationReturn(params);
+      return handleOrchestrationReturn(req, params);
     }
     if (req.method === "GET") {
-      return NextResponse.redirect(`${siteBase()}/checkout`, 303);
+      return NextResponse.redirect(`${siteBase(req)}/checkout`, 303);
     }
     return handleClassic(req, raw);
   } catch (e) {
     console.error("[peach/result]", e);
-    return redirectCheckout("error");
+    return redirectCheckout(req, "error");
   }
 }
 

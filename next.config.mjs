@@ -25,6 +25,22 @@ const nextConfig = {
       { protocol: "https", hostname: "*.supabase.co" },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "dgwlp.vercel.app" }],
+        destination: "https://www.dgwlp.co.za/",
+        permanent: false,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "dgwlp.vercel.app" }],
+        destination: "https://www.dgwlp.co.za/:path*",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

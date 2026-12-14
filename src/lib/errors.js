@@ -17,6 +17,7 @@ const KNOWN = [
   [/violates foreign key constraint/i, "That's still linked to other data and can't be changed right now."],
   [/jwt expired/i, "Your session expired — please sign in again."],
   [/failed to fetch|networkerror/i, "Couldn't reach the server — check your connection and try again."],
+  [/PhoneDetails|Json deserialize error/i, "Could not start Peach checkout. Please try again or contact us."],
 ];
 
 export function friendlyError(err, fallback = "Something went wrong — please try again.") {

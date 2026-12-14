@@ -220,8 +220,17 @@ function actionButtonsHtml(vars: Record<string, unknown>) {
 }
 
 function siteUrl() {
-  return (Deno.env.get("SITE_URL") || Deno.env.get("NEXT_PUBLIC_SITE_URL") ||
-    "https://dgwlp.vercel.app").replace(/\/$/, "");
+  const raw = (Deno.env.get("SITE_URL") || Deno.env.get("NEXT_PUBLIC_SITE_URL") ||
+    "https://www.dgwlp.co.za").replace(/\/$/, "");
+  try {
+    const host = new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.toLowerCase();
+    if (host === "dgwlp.vercel.app" || host === "dgwlp.co.za" || host === "www.dgwlp.co.za") {
+      return "https://www.dgwlp.co.za";
+    }
+    return raw;
+  } catch {
+    return "https://www.dgwlp.co.za";
+  }
 }
 
 function formatItemSummary(item: Record<string, unknown>) {

@@ -102,6 +102,23 @@ export function resolveEmailType(raw) {
   return "receipt";
 }
 
+function orderAccountButtonHtml(site, orderId, type) {
+  const pending = type === "pending";
+  const href = pending
+    ? `${site}/account?order=${encodeURIComponent(orderId)}`
+    : `${site}/account`;
+  const label = pending ? "COMPLETE PAYMENT" : "VIEW YOUR ORDERS";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;">
+                <tr>
+                  <td style="background:${BRAND.green};border-radius:4px;">
+                    <a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">
+                      ${label}
+                    </a>
+                  </td>
+                </tr>
+              </table>`;
+}
+
 function actionButtonsHtml(order) {
   const confirmUrl = scrubText(String(order?.confirmUrl || ""), 500);
   const declineUrl = scrubText(String(order?.declineUrl || ""), 500);
@@ -384,16 +401,7 @@ export function buildOrderEmailHtml({ type, order }) {
                 ${escapeHtml(copy.footer)}
               </p>
 
-              ${actionButtonsHtml(order) || `
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;">
-                <tr>
-                  <td style="background:${BRAND.green};border-radius:4px;">
-                    <a href="${escapeHtml(site)}/account" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">
-                      VIEW YOUR ORDERS
-                    </a>
-                  </td>
-                </tr>
-              </table>`}
+              ${actionButtonsHtml(order) || orderAccountButtonHtml(site, orderId, resolved)}
             </td>
           </tr>
           <!-- Footer -->

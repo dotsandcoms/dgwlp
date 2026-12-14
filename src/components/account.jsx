@@ -14,6 +14,7 @@ import { useAuth, useToast, useAuthModal } from "@/context/providers";
 import { useSiteContent } from "@/lib/use-site-content";
 import { friendlyError } from "@/lib/errors";
 import { fetchMyOrders } from "@/lib/orders";
+import { orderNeedsPayment, redirectToPeachCheckout } from "@/lib/peach-pay";
 
 /** Opens the auth modal from /auth?tab=&next= then returns to the previous page (or home). */
 export function AuthView() {
@@ -62,6 +63,7 @@ function fromLastOrder(raw) {
     shipping: raw.shipping ?? 0,
     total: raw.total ?? 0,
     status: raw.status || "Processing",
+    rawStatus: raw.rawStatus || raw.status || "pending",
     pay: raw.pay === "peach" || raw.pay === "paystack" ? "Peach Payments" : raw.pay === "payfast" ? "PayFast" : (raw.pay || "Card"),
     tracking: raw.tracking || null,
     delivery: raw.delivery || null,
@@ -171,21 +173,36 @@ function ProfileEditModal({ user, form, setForm, saving, onSave, onClose }) {
 }
 
 function OrderModal({ order, onClose }) {
+  const { toast } = useToast();
+  const [paying, setPaying] = useState(false);
+
   useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e) => { if (e.key === "Escape" && !paying) onClose(); };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
-  }, [onClose]);
+  }, [onClose, paying]);
 
   if (!order) return null;
   const steps = statusSteps(order.status);
   const d = order.delivery;
+  const canPay = orderNeedsPayment(order);
+
+  const completePayment = async () => {
+    if (!canPay || paying) return;
+    setPaying(true);
+    try {
+      await redirectToPeachCheckout(order.id);
+    } catch (e) {
+      toast(friendlyError(e, "Could not start payment"));
+      setPaying(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
-      <div className="absolute inset-0" style={{ background: "rgba(20,20,18,.55)" }} onClick={onClose} />
+      <div className="absolute inset-0" style={{ background: "rgba(20,20,18,.55)" }} onClick={() => { if (!paying) onClose(); }} />
       <div className="relative w-full sm:max-w-[640px] max-h-[92vh] bg-white flex flex-col overflow-hidden sm:rounded-2xl rounded-t-2xl"
         style={{ boxShadow: "0 24px 80px rgba(0,0,0,.28)" }}>
         <div className="shrink-0 px-6 pt-5 pb-4 flex items-start justify-between gap-4" style={{ borderBottom: `1px solid ${C.line}`, background: `linear-gradient(180deg, ${C.greenSoft}, #fff 88%)` }}>
@@ -196,7 +213,7 @@ function OrderModal({ order, onClose }) {
           </div>
           <div className="flex items-center gap-3">
             <StatusBadge s={order.status} />
-            <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5"><X size={18} /></button>
+            <button onClick={() => { if (!paying) onClose(); }} aria-label="Close" className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5"><X size={18} /></button>
           </div>
         </div>
 
@@ -271,8 +288,20 @@ function OrderModal({ order, onClose }) {
         </div>
 
         <div className="shrink-0 px-6 py-4 flex flex-wrap gap-3 justify-between items-center" style={{ borderTop: `1px solid ${C.line}` }}>
-          <button onClick={onClose} className="text-[13px] text-neutral-500">Close</button>
-          <Link href="/shop"><Pill size="sm">Continue shopping</Pill></Link>
+          <button onClick={() => { if (!paying) onClose(); }} className="text-[13px] text-neutral-500">Close</button>
+          <div className="flex flex-wrap gap-2 justify-end">
+            {canPay ? (
+              <>
+                <Link href="/shop"><Pill size="sm" variant="outline">Continue shopping</Pill></Link>
+                <Pill size="sm" onClick={completePayment} disabled={paying}>
+                  {paying ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                  {paying ? "Opening Peach…" : "Complete payment"}
+                </Pill>
+              </>
+            ) : (
+              <Link href="/shop"><Pill size="sm">Continue shopping</Pill></Link>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -285,6 +314,9 @@ export function AccountView() {
   const { openAuth } = useAuthModal();
   const content = useSiteContent();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedOrder = String(searchParams.get("order") || "").trim();
+  const accountNext = requestedOrder ? `/account?order=${encodeURIComponent(requestedOrder)}` : "/account";
   const [orders, setOrders] = useState([]);
   const [wishCount, setWishCount] = useState(0);
   const [selected, setSelected] = useState(null);
@@ -329,6 +361,12 @@ export function AccountView() {
       address: { ...emptyAddress(), ...(user.address || {}) },
     });
   }, [user]);
+
+  useEffect(() => {
+    if (!requestedOrder || !orders.length) return;
+    const match = orders.find((o) => String(o.id) === requestedOrder);
+    if (match) setSelected(match);
+  }, [requestedOrder, orders]);
 
   const closeModal = useCallback(() => setSelected(null), []);
 
@@ -389,8 +427,8 @@ export function AccountView() {
       <User size={38} color={C.gray} className="mx-auto mb-5" />
       <h2 className="text-[26px] mb-3" style={{ fontFamily: HEAD, fontWeight: 300 }}>You're not signed in</h2>
       <div className="flex flex-wrap justify-center gap-3">
-        <Pill onClick={() => openAuth("login", "/account")}>Sign in</Pill>
-        <Pill variant="outline" onClick={() => openAuth("register", "/account")}>Create account</Pill>
+        <Pill onClick={() => openAuth("login", accountNext)}>Sign in</Pill>
+        <Pill variant="outline" onClick={() => openAuth("register", accountNext)}>Create account</Pill>
       </div>
     </div>
   );

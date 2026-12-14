@@ -206,6 +206,17 @@ function itemThumbHtml(imageUrl: unknown, name: string) {
   return `<div style="width:64px;height:64px;border-radius:4px;background:${BRAND.wall};border:1px solid ${BRAND.line};"></div>`;
 }
 
+function orderAccountButtonHtml(site: string, orderId: string, template: string) {
+  const pending = template === "pending";
+  const href = pending
+    ? `${site}/account?order=${encodeURIComponent(orderId)}`
+    : `${site}/account`;
+  const label = pending ? "COMPLETE PAYMENT" : "VIEW YOUR ORDERS";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;"><tr><td style="background:${BRAND.green};border-radius:4px;">
+            <a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">${label}</a>
+          </td></tr></table>`;
+}
+
 function actionButtonsHtml(vars: Record<string, unknown>) {
   const confirmUrl = scrub(vars.confirmUrl, 500);
   const declineUrl = scrub(vars.declineUrl, 500);
@@ -385,9 +396,7 @@ function buildOrderEmailHtml(template: string, vars: Record<string, unknown>) {
           ${trackingBlock}
           ${deliveryBlock}
           <p style="margin:28px 0 0;font-family:Poppins,Arial,sans-serif;font-size:13px;line-height:1.55;color:${BRAND.gray};">${escapeHtml(copy.footer)}</p>
-          ${actionButtonsHtml(vars) || `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;"><tr><td style="background:${BRAND.green};border-radius:4px;">
-            <a href="${escapeHtml(site)}/account" style="display:inline-block;padding:12px 22px;font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;color:${BRAND.white};text-decoration:none;">VIEW YOUR ORDERS</a>
-          </td></tr></table>`}
+          ${actionButtonsHtml(vars) || orderAccountButtonHtml(site, orderId, template)}
         </td></tr>
         <tr><td style="background:${BRAND.dark};padding:24px 28px;text-align:center;">
           <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;margin-bottom:10px;">

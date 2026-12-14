@@ -19,44 +19,9 @@ import { useDisplayCurrency } from "@/lib/use-public-settings";
 import { useCart, useAuth, useToast } from "@/context/providers";
 import { friendlyError } from "@/lib/errors";
 import { placeOrder, newQuoteToken } from "@/lib/orders";
-import { browserClient, hasSupabase } from "@/lib/supabase";
+import { redirectToPeachCheckout } from "@/lib/peach-pay";
 
 const QUOTED_CHECKOUT_KEY = "dg_quoted_checkout";
-
-/** @returns {Promise<string>} */
-async function authBearer() {
-  const sb = browserClient();
-  const { data: sess } = await sb.auth.getSession();
-  const token = sess?.session?.access_token;
-  if (!token) throw new Error("Please sign in to complete payment");
-  return token;
-}
-
-/**
- * Start Peach Hosted Checkout for an order; redirects the browser on success.
- * @returns {Promise<boolean>}
- */
-async function redirectToPeachCheckout(orderNo) {
-  if (!hasSupabase || !orderNo) return false;
-  const token = await authBearer();
-  const res = await fetch("/api/peach/checkout", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ orderNo }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || "Could not start Peach Payments checkout");
-  }
-  if (!data.redirectUrl) {
-    throw new Error("Peach Payments did not return a checkout URL");
-  }
-  window.location.href = data.redirectUrl;
-  return true;
-}
 
 /**
  * After placing a pending order, hand off to Peach Payments.

@@ -20,7 +20,7 @@ function mapEmailItems(items) {
     frameCol: i?.frameCol || i?.frame_colour_id,
     qty: i?.qty || 1,
     price: i?.price,
-    image: i?.image || i?.imageUrl || i?.product?.image || null,
+    image: i?.image || i?.imageUrl || i?.hero_image || i?.product?.image || i?.product?.hero_image || null,
   }));
 }
 
@@ -128,7 +128,10 @@ export async function sendOrderStatusEmailClient(order, status) {
     const res = await fetch("/api/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: status || "receipt", order: payload }),
+      body: JSON.stringify({
+        type: status || "receipt",
+        order: { ...payload, items: mapEmailItems(payload.lines || payload.items || []) },
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && !data.error) {

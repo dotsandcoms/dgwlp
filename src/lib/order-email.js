@@ -7,6 +7,7 @@
 
 import { looksLikeEmail, publicSiteUrl, scrubText } from "@/lib/security";
 import { MATERIALS, FRAME_COLOURS } from "@/lib/pricing";
+import { imageUrl, serverClient } from "@/lib/supabase";
 
 const BRAND = {
   green: "#556B2F",
@@ -148,11 +149,43 @@ function zar(n) {
   return "R" + Number(n || 0).toLocaleString("en-ZA");
 }
 
-/** Only absolute http(s) URLs are safe/useful in email clients. */
+function looksLikeImagePath(value) {
+  return /\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i.test(value) || value.includes("/");
+}
+
+function emailItemImage(item) {
+  return item?.image || item?.imageUrl || item?.hero_image
+    || item?.product?.image || item?.product?.hero_image || null;
+}
+
+/** Cart checkout stores the photo on `product.image`; email HTML reads `image`. */
+export function emailLineItems(order) {
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const lines = Array.isArray(order?.lines) ? order.lines : [];
+  const source = items.length ? items : lines;
+  return source.slice(0, 50).map((item, idx) => {
+    const line = lines[idx];
+    const merged = { ...(line && typeof line === "object" ? line : {}), ...(item && typeof item === "object" ? item : {}) };
+    return {
+      ...merged,
+      name: item?.name || line?.name || item?.product?.name || line?.product?.name,
+      image: emailItemImage(item) || emailItemImage(line),
+    };
+  });
+}
+
+/** Absolute http(s) URLs, storage filenames, and site-relative image paths. */
 export function safeEmailImageUrl(raw) {
   const s = scrubText(String(raw || ""), 500);
   if (!s) return null;
   if (/^https?:\/\//i.test(s)) return s;
+  if (s.startsWith("/")) {
+    const site = siteBaseUrl();
+    return site ? `${site}${s}` : null;
+  }
+  if (!looksLikeImagePath(s)) return null;
+  const stored = imageUrl(s);
+  if (stored && /^https?:\/\//i.test(stored)) return stored;
   return null;
 }
 
@@ -228,7 +261,7 @@ export function buildOrderEmailHtml({ type, order }) {
   const tracking = scrubText(String(order?.tracking || ""), 80);
   const dateLabel = scrubText(String(order?.date || ""), 40);
   const site = siteBaseUrl();
-  const items = Array.isArray(order?.items) ? order.items.slice(0, 50) : [];
+  const items = emailLineItems(order);
 
   const itemRows = items
     .map((i, idx) => {
@@ -665,17 +698,16 @@ export function orderPayloadFromDbRow(row) {
  */
 export async function enrichOrderEmailImages(sb, order) {
   if (!sb || !order) return order;
-  const items = Array.isArray(order.items) ? order.items : [];
-  const names = [...new Set(items.map((i) => i?.name).filter(Boolean))];
-  if (!names.length) return order;
+  const items = emailLineItems(order);
+  const names = [...new Set(items.filter((i) => i?.name && !safeEmailImageUrl(i?.image)).map((i) => i.name))];
+  if (!names.length) return { ...order, items };
 
   const { data: products, error } = await sb
     .from("products")
     .select("name,hero_image")
     .in("name", names);
-  if (error || !products?.length) return order;
+  if (error || !products?.length) return { ...order, items };
 
-  const { imageUrl } = await import("@/lib/supabase");
   const byName = new Map(
     products.map((p) => [String(p.name || "").trim().toLowerCase(), p])
   );
@@ -734,13 +766,21 @@ export async function sendOrderStatusEmail({ type, order }) {
 
   const resolved = resolveEmailType(type);
 
+  let emailOrder = { ...order, items: emailLineItems(order) };
+  try {
+    const sb = serverClient();
+    if (sb) emailOrder = await enrichOrderEmailImages(sb, emailOrder);
+  } catch (e) {
+    console.warn("order email image lookup failed:", e?.message || e);
+  }
+
   const key = process.env.RESEND_API_KEY;
   // Prefer Resend on this app so email buttons use the live domain.
   // The edge function SITE_URL secret still points at dgwlp.vercel.app.
   if (!key) {
     try {
       const { sendOrderStatusEmailServer } = await import("@/lib/emails");
-      const viaFn = await sendOrderStatusEmailServer(order, resolved);
+      const viaFn = await sendOrderStatusEmailServer(emailOrder, resolved);
       if (viaFn?.ok || viaFn?.skipped) return viaFn;
       if (viaFn?.error) return viaFn;
     } catch (e) {
@@ -752,7 +792,7 @@ export async function sendOrderStatusEmail({ type, order }) {
 
   const orderId = scrubText(String(order.id || ""), 40) || "order";
   const subject = STATUS_COPY[resolved].subject(orderId);
-  const html = buildOrderEmailHtml({ type: resolved, order });
+  const html = buildOrderEmailHtml({ type: resolved, order: emailOrder });
 
   const parseEmailList = (raw) =>
     String(raw || "")

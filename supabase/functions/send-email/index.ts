@@ -198,8 +198,22 @@ function printImageUrl(heroPath: unknown) {
   return `${base}/storage/v1/object/public/prints/${clean}`;
 }
 
+function emailItemImage(item: Record<string, unknown>) {
+  const product = item?.product && typeof item.product === "object"
+    ? item.product as Record<string, unknown>
+    : null;
+  return item?.image || item?.imageUrl || item?.hero_image || product?.image || product?.hero_image || null;
+}
+
+function resolveEmailImageUrl(raw: unknown) {
+  const absolute = safeEmailImageUrl(raw);
+  if (absolute) return absolute;
+  const stored = printImageUrl(raw);
+  return stored && /^https?:\/\//i.test(stored) ? stored : null;
+}
+
 function itemThumbHtml(imageUrl: unknown, name: string) {
-  const src = safeEmailImageUrl(imageUrl);
+  const src = resolveEmailImageUrl(imageUrl);
   if (src) {
     return `<img src="${escapeHtml(src)}" alt="${escapeHtml(name || "Print")}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:4px;background:${BRAND.wall};border:0;" />`;
   }
@@ -294,7 +308,7 @@ function buildOrderEmailHtml(template: string, vars: Record<string, unknown>) {
     const unit = Number(i.price) || 0;
     const line = unit * qty;
     const border = idx === 0 ? "none" : `1px solid ${BRAND.line}`;
-    const thumb = itemThumbHtml(i.image || i.imageUrl || i.hero_image, name);
+    const thumb = itemThumbHtml(emailItemImage(i), name);
     return `
       <tr>
         <td style="padding:16px 0;border-top:${border};vertical-align:top;">
@@ -429,7 +443,7 @@ async function enrichItemImages(
   const names = [
     ...new Set(
       list
-        .filter((i) => i.name && !safeEmailImageUrl(i.image || i.imageUrl || i.hero_image))
+        .filter((i) => i.name && !resolveEmailImageUrl(emailItemImage(i)))
         .map((i) => String(i.name)),
     ),
   ];
@@ -448,7 +462,7 @@ async function enrichItemImages(
       ]),
     );
     return list.map((item) => {
-      if (safeEmailImageUrl(item.image || item.imageUrl || item.hero_image)) return item;
+      if (resolveEmailImageUrl(emailItemImage(item))) return item;
       const p = byName.get(String(item.name || "").trim().toLowerCase());
       if (!p?.hero_image) return item;
       return { ...item, image: printImageUrl(p.hero_image) };

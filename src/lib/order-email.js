@@ -380,7 +380,7 @@ export function buildOrderEmailHtml({ type, order }) {
             <td style="background:${BRAND.dark};padding:22px 28px;text-align:center;">
               <a href="${escapeHtml(site)}" style="text-decoration:none;">
                 <div style="font-family:Jost,Poppins,Century Gothic,Futura,Arial,sans-serif;font-size:15px;letter-spacing:0.14em;font-weight:400;">
-                  <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">PHOTOGRAPHY</span>
+                  <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">WILDLIFE PHOTOGRAPHY</span>
                 </div>
               </a>
             </td>
@@ -441,7 +441,7 @@ export function buildOrderEmailHtml({ type, order }) {
           <tr>
             <td style="background:${BRAND.dark};padding:24px 28px;text-align:center;">
               <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;margin-bottom:10px;">
-                <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">PHOTOGRAPHY</span>
+                <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">WILDLIFE PHOTOGRAPHY</span>
               </div>
               <div style="font-family:Poppins,Arial,sans-serif;font-size:12px;color:rgba(255,255,255,0.55);line-height:1.6;">
                 Signed wildlife prints · South Africa &amp; worldwide<br/>
@@ -531,7 +531,7 @@ export function buildContactEmailHtml({
             <td style="background:${BRAND.dark};padding:22px 28px;text-align:center;">
               <a href="${escapeHtml(site)}" style="text-decoration:none;">
                 <div style="font-family:Jost,Poppins,Century Gothic,Futura,Arial,sans-serif;font-size:15px;letter-spacing:0.14em;font-weight:400;">
-                  <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">PHOTOGRAPHY</span>
+                  <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">WILDLIFE PHOTOGRAPHY</span>
                 </div>
               </a>
             </td>
@@ -601,7 +601,7 @@ export function buildContactEmailHtml({
           <tr>
             <td style="background:${BRAND.dark};padding:24px 28px;text-align:center;">
               <div style="font-family:Jost,Poppins,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;margin-bottom:10px;">
-                <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">PHOTOGRAPHY</span>
+                <span style="color:${BRAND.white};">DORON GOLDSTEIN </span><span style="color:${BRAND.green};">WILDLIFE PHOTOGRAPHY</span>
               </div>
               <div style="font-family:Poppins,Arial,sans-serif;font-size:12px;color:rgba(255,255,255,0.55);line-height:1.6;">
                 Signed wildlife prints · South Africa &amp; worldwide<br/>

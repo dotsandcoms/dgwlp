@@ -254,9 +254,9 @@ export function ProductDetail({ product }) {
 
           <div className="flex items-center gap-4 mt-2">
             <div className="flex items-center" style={{ border: `1px solid ${C.line}`, borderRadius: 999 }}>
-              <button className="w-10 h-11 flex items-center justify-center" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus size={15} /></button>
-              <span className="w-8 text-center text-[15px]">{qty}</span>
-              <button className="w-10 h-11 flex items-center justify-center" onClick={() => setQty((q) => q + 1)}><Plus size={15} /></button>
+              <button type="button" className="w-10 h-11 flex items-center justify-center" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity"><Minus size={15} /></button>
+              <span className="w-8 text-center text-[15px]" data-testid="product-qty">{qty}</span>
+              <button type="button" className="w-10 h-11 flex items-center justify-center" onClick={() => setQty((q) => q + 1)} aria-label="Increase quantity"><Plus size={15} /></button>
             </div>
             <Pill onClick={addToCart}>Add to cart</Pill>
           </div>

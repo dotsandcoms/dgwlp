@@ -1,4 +1,9 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
 /** @type {import('next').NextConfig} */
+
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const supabaseHost = (
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -20,6 +25,12 @@ const supabaseConnect = supabaseHost
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Playwright and some tools hit 127.0.0.1 while `next dev` binds as localhost.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  // Parent ~/package-lock.json otherwise pulls turbopack root above this repo.
+  turbopack: {
+    root: projectRoot,
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co" },

@@ -299,7 +299,7 @@ export function Header() {
             <CurrencySelect />
             <button onClick={() => setSearchOpen(true)} className="hover:opacity-60" aria-label="Search" title="Search"><Search size={18} /></button>
             <AccountMenu />
-            <button onClick={() => cart.setOpen(true)} className="relative hover:opacity-60">
+            <button onClick={() => cart.setOpen(true)} className="relative hover:opacity-60" aria-label="Open cart">
               <ShoppingCart size={19} />
               {cart.count > 0 && <span className="absolute -top-2 -right-2 text-[10px] text-white rounded-full w-[17px] h-[17px] flex items-center justify-center" style={{ background: C.green }}>{cart.count}</span>}
             </button>
@@ -308,7 +308,7 @@ export function Header() {
             <CurrencySelect compact />
             <AccountMenu />
             <button onClick={() => setSearchOpen(true)} aria-label="Search"><Search size={20} /></button>
-            <button onClick={() => cart.setOpen(true)} className="relative"><ShoppingCart size={20} />
+            <button onClick={() => cart.setOpen(true)} className="relative" aria-label="Open cart"><ShoppingCart size={20} />
               {cart.count > 0 && <span className="absolute -top-2 -right-2 text-[10px] text-white rounded-full w-[16px] h-[16px] flex items-center justify-center" style={{ background: C.green }}>{cart.count}</span>}
             </button>
             <button onClick={() => setOpen(true)} aria-label="Menu"><Menu size={22} /></button>
@@ -360,10 +360,15 @@ export function CartDrawer() {
   return (
     <div className="fixed inset-0 z-[55]" style={{ pointerEvents: cart.open ? "auto" : "none" }}>
       <div onClick={() => cart.setOpen(false)} style={{ position: "absolute", inset: 0, background: "rgba(20,20,18,.45)", opacity: cart.open ? 1 : 0, transition: "opacity .3s" }} />
-      <aside className="absolute top-0 right-0 h-full bg-white flex flex-col" style={{ width: "min(420px,100%)", transform: cart.open ? "translateX(0)" : "translateX(100%)", transition: "transform .35s cubic-bezier(.4,0,.2,1)", boxShadow: "-10px 0 40px rgba(0,0,0,.12)" }}>
+      <aside
+        data-testid="cart-drawer"
+        aria-label="Shopping cart"
+        className="absolute top-0 right-0 h-full bg-white flex flex-col"
+        style={{ width: "min(420px,100%)", transform: cart.open ? "translateX(0)" : "translateX(100%)", transition: "transform .35s cubic-bezier(.4,0,.2,1)", boxShadow: "-10px 0 40px rgba(0,0,0,.12)" }}
+      >
         <div className="h-[64px] px-5 flex items-center justify-between shrink-0" style={{ borderBottom: `1px solid ${C.line}` }}>
           <span style={{ fontFamily: HEAD }} className="tracking-[.08em]">YOUR CART ({cart.count})</span>
-          <button onClick={() => cart.setOpen(false)}><X size={22} /></button>
+          <button type="button" onClick={() => cart.setOpen(false)} aria-label="Close cart"><X size={22} /></button>
         </div>
         {cart.items.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
@@ -374,18 +379,18 @@ export function CartDrawer() {
         ) : (<>
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {cart.items.map((i) => (
-              <div key={i.key} className="flex gap-3 pb-4" style={{ borderBottom: `1px solid ${C.line}` }}>
+              <div key={i.key} className="flex gap-3 pb-4" data-testid="cart-line" style={{ borderBottom: `1px solid ${C.line}` }}>
                 <Plate product={i.product} showSig={false} style={{ width: 72, height: 72, borderRadius: 3, flexShrink: 0 }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-[14px] truncate" style={{ fontFamily: HEAD }}>{i.name}</div>
                   <div className="text-[11px] text-neutral-500">{i.summary}</div>
                   <div className="flex items-center gap-2 mt-1.5">
                     <div className="flex items-center" style={{ border: `1px solid ${C.line}`, borderRadius: 999 }}>
-                      <button className="w-7 h-7 flex items-center justify-center" onClick={() => cart.setQty(i.key, -1)}><Minus size={12} /></button>
-                      <span className="w-6 text-center text-[12px]">{i.qty}</span>
-                      <button className="w-7 h-7 flex items-center justify-center" onClick={() => cart.setQty(i.key, 1)}><Plus size={12} /></button>
+                      <button type="button" className="w-7 h-7 flex items-center justify-center" onClick={() => cart.setQty(i.key, -1)} aria-label={`Decrease quantity for ${i.name}`}><Minus size={12} /></button>
+                      <span className="w-6 text-center text-[12px]" data-testid="cart-line-qty">{i.qty}</span>
+                      <button type="button" className="w-7 h-7 flex items-center justify-center" onClick={() => cart.setQty(i.key, 1)} aria-label={`Increase quantity for ${i.name}`}><Plus size={12} /></button>
                     </div>
-                    <button onClick={() => { cart.remove(i.key); toast("Item removed"); }} className="text-neutral-400 hover:text-red-500"><Trash2 size={14} /></button>
+                    <button type="button" onClick={() => { cart.remove(i.key); toast("Item removed"); }} className="text-neutral-400 hover:text-red-500" aria-label={`Remove ${i.name} from cart`}><Trash2 size={14} /></button>
                   </div>
                 </div>
                 <div className="text-[14px]" style={{ fontFamily: HEAD }}>{money(i.price * i.qty)}</div>
